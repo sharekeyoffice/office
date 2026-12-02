@@ -1,0 +1,34 @@
+diff --git a/common/clipboard_base.js b/common/clipboard_base.js
+--- a/common/clipboard_base.js
++++ b/common/clipboard_base.js
+@@ -922,8 +922,28 @@
+ 					}
+ 					else
+ 					{
+-						this.pastedFrom = definePastedFrom(frameWindow.document);
+-						this.Api.asc_PasteData(AscCommon.c_oAscClipboardDataFormat.HtmlElement, frameWindow.document.body, ifr, text_data);
++						const pasteDocument = frameWindow.document;
++						const pasteHtml = () => {
++							this.pastedFrom = definePastedFrom(pasteDocument);
++							this.Api.asc_PasteData(AscCommon.c_oAscClipboardDataFormat.HtmlElement, pasteDocument.body, ifr, text_data);
++						};
++
++						if (this.Api.editorId === AscCommon.c_oEditorId.Spreadsheet) {
++							const pendingImages = Array.from(pasteDocument.images).filter(image =>
++								!image.complete && /^data:image\//i.test(image.getAttribute("src")));
++							if (pendingImages.length) {
++								// Keep the paste iframe measurable while Sheets reads image dimensions.
++								Promise.allSettled(pendingImages.map(image => image.decode()))
++									.then(pasteHtml)
++									.finally(() => {
++										ifr.style.width = '100px';
++										g_clipboardBase.Paste_End();
++									});
++								return;
++							}
++						}
++
++						pasteHtml();
+ 					}
+ 				}
+ 			}
