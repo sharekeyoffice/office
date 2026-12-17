@@ -376,6 +376,20 @@
       return result;
     };
 
+    function canToggleFilter(info, filterInfo) {
+      const selectionTypes = editorWindow.Asc.c_oAscSelectionType;
+      const isCellSelection = info && [
+          selectionTypes.RangeCells,
+          selectionTypes.RangeCol,
+          selectionTypes.RangeRow,
+          selectionTypes.RangeMax
+      ].includes(info.asc_getSelectionType());
+      const worksheet = api.wb.getWorksheet();
+      const isProtected = worksheet.model.getSheetProtection(editorWindow.Asc.c_oAscSheetProtectType.autoFilter);
+
+      return isCellSelection && filterInfo && filterInfo.asc_getIsAutoFilter() !== null && !isProtected && !history.Transaction;
+    }
+
     function refreshControls() {
       const controller = controllers.Toolbar;
       const toolbar = controller && controller.toolbar;
@@ -407,17 +421,8 @@
 
       const viewer = isViewer();
       const info = api.asc_getCellInfo();
-      const selectionTypes = editorWindow.Asc.c_oAscSelectionType;
-      const isCellSelection = info && [
-          selectionTypes.RangeCells,
-          selectionTypes.RangeCol,
-          selectionTypes.RangeRow,
-          selectionTypes.RangeMax
-      ].includes(info.asc_getSelectionType());
       const filterInfo = info && info.asc_getAutoFilterInfo();
-      const worksheet = api.wb.getWorksheet();
-      const isProtected = worksheet.model.getSheetProtection(editorWindow.Asc.c_oAscSheetProtectType.autoFilter);
-      const canFilter = isCellSelection && filterInfo && filterInfo.asc_getIsAutoFilter() !== null && !isProtected && !history.Transaction;
+      const canFilter = canToggleFilter(info, filterInfo);
       const hasAppliedFilter = filterInfo && filterInfo.asc_getIsApplyAutoFilter() === true;
 
       function updateButtons(buttons, action) {
@@ -474,15 +479,46 @@
         return;
       }
 
+      toggleFilter();
+    }, true);
+
+    function toggleFilter() {
       const info = api.asc_getCellInfo();
-      const filterInfo = info.asc_getAutoFilterInfo();
+      const filterInfo = info && info.asc_getAutoFilterInfo();
+
+      if (!canToggleFilter(info, filterInfo)) {
+        return;
+      }
+
       const tableInfo = info.asc_getFormatTableInfo();
-      const hasFilter = filterInfo && filterInfo.asc_getIsAutoFilter() === true;
+      const hasFilter = filterInfo.asc_getIsAutoFilter() === true;
 
       if (tableInfo || hasFilter) {
-        api.asc_changeAutoFilter(tableInfo && tableInfo.asc_getTableName(), editorWindow.Asc.c_oAscChangeFilterOptions.filter, !hasFilter);
+        api.asc_changeAutoFilter(
+            tableInfo && tableInfo.asc_getTableName(),
+            editorWindow.Asc.c_oAscChangeFilterOptions.filter,
+            !hasFilter
+        );
       } else {
         api.asc_addAutoFilter();
+      }
+    }
+
+    document.addEventListener('keydown', function (event) {
+      const isFilterShortcut = event.code === 'KeyL' && event.shiftKey && (event.ctrlKey || event.metaKey) && !event.altKey;
+      const gridInput = editorWindow.AscCommon.g_inputContext?.HtmlArea;
+      const shouldHandleFilterShortcut = isViewer() && isFilterShortcut && !event.defaultPrevented && !event.isComposing &&
+          event.target === gridInput && !api.wb.cellEditor.isOpened && api.asc_IsFocus(true);
+
+      if (!shouldHandleFilterShortcut) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+      if (!event.repeat) {
+        toggleFilter();
       }
     }, true);
 
