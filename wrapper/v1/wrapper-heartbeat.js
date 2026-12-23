@@ -342,10 +342,20 @@
     });
   }
 
+  window.addEventListener('host-ping', function () {
+    if (!window.SK_DESKTOP_TRANSPORT && window.recoveredOfficeTransport) {
+      handlePing();
+    }
+  });
+
   // Reject anything not from the baked-in allowed origin. This is the security
   // boundary: even if a malicious page opens this editor, its messages are
   // silently dropped here.
   window.addEventListener("message", function (ev) {
+    if (window.isOfficeHostManagedByBridge) {
+      return;
+    }
+
     // Allowed-origin gate. window.matchHostOrigin (set by edit.html) handles
     // exact origins AND `*.suffix` wildcards; fall back to exact compare if it's
     // somehow absent (older edit.html).
@@ -392,6 +402,22 @@
 
   function evaluateConnectionState() {
     var now = Date.now();
+    var isHeartbeatCheckAllowed = document.visibilityState === 'visible' &&
+        now - becameVisibleAt >= SETTLE_MS && lastPing !== 0;
+    var isHeartbeatLost = isHeartbeatCheckAllowed && now - lastPing > CONNECTION_LOST_TIMEOUT_MS;
+    var recoveredTransport = window.recoveredOfficeTransport;
+
+    // Recovery can still be waiting for set-mode behind the main-tab-closed modal.
+    if (isHeartbeatLost && recoveredTransport && recoveredTransport.onHeartbeatTimeout) {
+      hideReconnecting();
+      recoveredTransport.onHeartbeatTimeout();
+      return;
+    }
+
+    if (window.modalManager.isActive('main-app-closed-modal')) {
+      return;
+    }
+
     var pendingHostResponse = getOldestPendingHostResponse(now);
 
     // Explicit offline status has the highest confidence.
@@ -432,24 +458,16 @@
     }
 
     // Heartbeat is only trustworthy while the editor tab is visible.
-    if (
-        document.visibilityState === 'visible' &&
-        now - becameVisibleAt >= SETTLE_MS &&
-        lastPing !== 0
-    ) {
-      var idle = now - lastPing;
+    if (isHeartbeatLost) {
+      showConnectionLost('heartbeat-timeout');
 
-      if (idle > CONNECTION_LOST_TIMEOUT_MS) {
-        showConnectionLost('heartbeat-timeout');
+      return;
+    }
 
-        return;
-      }
+    if (isHeartbeatCheckAllowed && now - lastPing > RECONNECTING_TIMEOUT_MS) {
+      showReconnecting();
 
-      if (idle > RECONNECTING_TIMEOUT_MS) {
-        showReconnecting();
-
-        return;
-      }
+      return;
     }
 
     hideReconnecting();

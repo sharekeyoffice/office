@@ -123,8 +123,7 @@
         </script>
     </head>
     <body>
-        <!-- Pre-mount: validate opener. If the editor was opened directly
-       (no opener), refuse to mount and show error.
+        <!-- Allow the main app, Desktop and an editor reloading its own session.
        The allowed main app origin is BAKED INTO this file at build
        time — see build/04-assemble-dist.sh which substitutes the
        __ALLOWED_HOST_ORIGIN__ placeholder. -->
@@ -148,24 +147,63 @@
                     return;
                 }
 
-                var params = new URLSearchParams(window.location.search);
-                var isDesktopTransport = params.get("transport") === "desktop";
-
-                // No opener → direct visit → refuse to mount.
-                // Desktop Electron windows intentionally have no opener; they communicate via MessagePort.
+                var queryParams = new URLSearchParams(window.location.search);
+                var isDesktopTransport = queryParams.get("transport") === "desktop";
                 var hasOpener = !!(window.opener && window.opener !== window);
 
-                if (!hasOpener && !isDesktopTransport) {
-                    document.body.innerHTML =
-                        '<div class="startup-error">' +
-                        "<h1>Open a document from your main app</h1>" +
-                        "<p>This page is the document editor. To open a file, " +
-                        "click on it from within your main app.</p>" +
-                        '<p style="font-size:.85em;color:#999">' +
-                        "If you arrived here directly, please go back to the main app " +
-                        "and open a document.</p>" +
-                        "</div>";
-                    return;
+                function getOfficeEditorContext() {
+                    const LOCAL_EDITOR_ORIGIN = "http://localhost:8080";
+                    const BRIDGE_URLS = {
+                        [LOCAL_EDITOR_ORIGIN]: "http://localhost:8081",
+                        "https://office-test.dev.app.sharekey.com": "",
+                        "https://office.dev.app.sharekey.com": ""
+                    };
+                    const bridgeUrl = BRIDGE_URLS[window.location.origin];
+
+                    if (isDesktopTransport || !bridgeUrl) {
+                        return null;
+                    }
+
+                    let launchParams;
+
+                    try {
+                        const hashParams = new URLSearchParams(window.location.hash.slice(1));
+                        launchParams = JSON.parse(hashParams.get("officeBridge"));
+                    } catch (error) {
+                        return null;
+                    }
+
+                    const editorType = queryParams.get("type") || "word";
+
+                    if (!launchParams || typeof launchParams.isExternal !== "boolean" || launchParams.editorType !== editorType) {
+                        return null;
+                    }
+
+                    const appOrigin = launchParams.appOrigin || ALLOWED_HOST_ORIGIN;
+
+                    if (!window.matchHostOrigin(appOrigin)) {
+                        return null;
+                    }
+
+                    const bridgeClientPath = window.location.origin === LOCAL_EDITOR_ORIGIN ? "src/client.ts" : "client/index.js";
+                    const officeEditorContext = {
+                        appOrigin,
+                        bridgeUrl,
+                        bridgeClientUrl: new URL(bridgeClientPath, bridgeUrl).href,
+                        launchParams,
+                        sessionStorageKey: "office-bridge:reload:" + launchParams.editorId,
+                        savedSession: null
+                    };
+
+                    if (!launchParams.isExternal) {
+                        try {
+                            officeEditorContext.savedSession = JSON.parse(sessionStorage.getItem(officeEditorContext.sessionStorageKey));
+                        } catch (error) {
+                            // The editor can still open from the main app without session storage
+                        }
+                    }
+
+                    return officeEditorContext;
                 }
 
                 // The baked allowed-origin RULE. May be:
@@ -176,8 +214,6 @@
                 // for "is this inbound origin allowed?" — used by both
                 // wrapper-postmessage.js and wrapper-heartbeat.js. Exact origins
                 // stay exact (prod is unchanged); only a `*.` rule is permissive.
-                window.SK_DESKTOP_TRANSPORT = isDesktopTransport;
-                window.HOST_ORIGIN = isDesktopTransport ? "" : ALLOWED_HOST_ORIGIN; // the rule (may be a pattern)
                 window.matchHostOrigin = (function (rule) {
                     var rules = String(rule)
                         .split(",")
@@ -213,6 +249,26 @@
                         return false;
                     };
                 })(ALLOWED_HOST_ORIGIN);
+
+                window.officeEditorContext = getOfficeEditorContext();
+                const hasSavedEditorSession = !!(window.officeEditorContext && window.officeEditorContext.savedSession);
+
+                if (!hasOpener && !isDesktopTransport && !hasSavedEditorSession) {
+                    document.body.innerHTML =
+                        '<div class="startup-error">' +
+                        "<h1>Open a document from your main app</h1>" +
+                        "<p>This page is the document editor. To open a file, " +
+                        "click on it from within your main app.</p>" +
+                        '<p style="font-size:.85em;color:#999">' +
+                        "If you arrived here directly, please go back to the main app " +
+                        "and open a document.</p>" +
+                        "</div>";
+                    return;
+                }
+
+                window.SK_DESKTOP_TRANSPORT = isDesktopTransport;
+                window.HOST_ORIGIN = isDesktopTransport ? "" : ALLOWED_HOST_ORIGIN; // the rule (may be a pattern)
+
                 if (window.console) {
                     console.log("[edit] allowed host-origin rule =", ALLOWED_HOST_ORIGIN);
                 }
