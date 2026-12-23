@@ -6,14 +6,14 @@
 //
 // Inbound from host:
 //   { type: 'ping' }
-//   { type: 'load',     bytes: ArrayBuffer|Uint8Array, fileName?, requestId?, userId, userName }
+//   { type: 'load',     bytes: ArrayBuffer|Uint8Array, fileName?, requestId?, userId, userName, currentSeq }
 //                                                     // userId/userName: who is editing; recorded
 //                                                     // as the author of every tracked change.
 //                                                     // Optional — a fallback applies. @adr-0001
 //   { type: 'save-request', requestId?, format?, isDesktopAppClose? }          // 10.1.2 step 3
-//   { type: 'save-ack', saveId, ok: bool, reason? } // v0 collab
+//   { type: 'save-ack', saveId, ok: bool, currentSeq?, reason? } // v0 collab
 //   { type: 'close',    requestId? }
-//   { type: 'set-mode', mode: 'view'|'edit', lockHolder?: {userId?, userName, isSelf?} }  // v0 collab (isSelf ⇒ held by current user, e.g. another tab)
+//   { type: 'set-mode', mode: 'view'|'edit', lockHostId?, lockHolder?: {userId?, userName, isSelf?} }  // v0 collab (isSelf ⇒ held by current user, e.g. another tab)
 //   { type: 'permissions', canEdit: bool }            // role-gated: canEdit=false hides the Edit button + editing label (sent before `load`)
 //   { type: 'conflict', userId, userName }             // v0 collab: another user saved
 //   { type: 'editor-name', userId, userName }         // reply to request-editor-name: resolved holder display name
@@ -22,11 +22,11 @@
 //
 // Outbound to host:
 //   { type: 'pong', editedSinceLastPing: bool }  // true if user interacted (key/click/paste) since last ping (L1.8 idle signal)
-//   { type: 'ready',     editorType: 'word'|'cell'|'slide' }   // sent on boot
+//   { type: 'ready',     editorType: 'word'|'cell'|'slide', pageId }   // sent on boot
 //   { type: 'progress',  stage: 'converting'|'opening'|'saving', requestId? }
 //   { type: 'opened',    requestId? }                          // doc rendered
 //   { type: 'dirty',     dirty: bool }                         // 10.1.2 step 3
-//   { type: 'saved',     bytes: Uint8Array, fileName, saveId, requestId? }
+//   { type: 'saved',     bytes: ArrayBuffer, fileName, saveId, requestId? }
 //   { type: 'close-request' }                                  // user File→Close
 //   { type: 'request-edit-mode' }                              // v0 collab: user clicked Edit
 //   { type: 'request-edit-state' }                             // v0 collab: ask host for current lock/mode (sent on boot; fixes stale Edit button after a reload)
@@ -69,6 +69,7 @@
     this.saveAckTimeoutMs   = 25000;       // no save-ack within this → assume host unreachable, flip to 'error'
     this.everSaved          = false;       // a save has been confirmed this session → clean shows 'saved' (else 'idle')
     this.closeAfterSaveAck  = false;
+    this.resolveEditModeExitSave = null;
     this.pendingSaveRequest = null;
     this.hasSaveFailedOnClose = false;
     this.pendingDownloadPermissionResolve = null;
@@ -82,6 +83,11 @@
 
     this.editedSinceLastPing   = false;   // set by iframe interaction listeners; reported + reset on each pong (L1.8 edit-lock idle signal)
     this._activityListenersAttached = false;
+
+    this.isInitialHostSessionClosed = false;
+    this.lockHostId = null;
+    this.pageId = crypto.randomUUID();
+    this.bridgeBaseSeq = null;
 
     this.installListener();
   }
@@ -133,29 +139,20 @@
     }
   };
 
-  WrapperPostMessage.prototype.commitActiveSpreadsheetCell = function () {
+  WrapperPostMessage.prototype.getSpreadsheetApi = function () {
     if (this.editorType !== 'cell') {
-      return true;
+      return;
     }
 
-    var iframe = this.findIframe();
-    var iframeWindow = iframe && iframe.contentWindow;
+    return this.findIframe()?.contentWindow?.SSE?.controllers?.Main?.api;
+  };
 
-    var spreadsheetApi =
-        iframeWindow &&
-        iframeWindow.SSE &&
-        iframeWindow.SSE.controllers &&
-        iframeWindow.SSE.controllers.Main &&
-        iframeWindow.SSE.controllers.Main.api;
+  WrapperPostMessage.prototype.isEditingSpreadsheetCell = function () {
+    return !!this.getSpreadsheetApi()?.asc_getCellEditMode?.();
+  };
 
-    if (
-        !spreadsheetApi ||
-        typeof spreadsheetApi.asc_closeCellEditor !== 'function'
-    ) {
-      return true;
-    }
-
-    return spreadsheetApi.asc_closeCellEditor() !== false;
+  WrapperPostMessage.prototype.commitActiveSpreadsheetCell = function () {
+    return this.getSpreadsheetApi()?.asc_closeCellEditor?.() !== false;
   };
 
   WrapperPostMessage.prototype.capturePreview = function (iframeWindow, format) {
@@ -369,6 +366,16 @@
   };
 
   WrapperPostMessage.prototype.toHost = function (msg, transfer) {
+    var self = this;
+
+    function handleDeliveryError(error) {
+      log('postToHost failed:', error.message);
+
+      if (msg.type === 'saved') {
+        self.onSaveAck({ saveId: msg.saveId, ok: false, reason: error.message });
+      }
+    }
+
     msg.v = POST_VERSION;
 
     try {
@@ -384,6 +391,20 @@
         return;
       }
 
+      if (window.isOfficeHostManagedByBridge) {
+        if (!window.recoveredOfficeTransport) {
+          throw new Error('Recovered host is disconnected');
+        }
+
+        var saveDelivery = window.recoveredOfficeTransport.send(msg);
+
+        if (saveDelivery) {
+          saveDelivery.catch(handleDeliveryError);
+        }
+
+        return;
+      }
+
       if (this.hostWindow) {
         this.hostWindow.postMessage(msg, this.hostOrigin || '*', transfer || []);
 
@@ -392,7 +413,7 @@
 
       this.pendingHostMessages.push({ msg: msg, transfer: transfer || [] });
     } catch (e) {
-      log('postToHost failed:', e.message);
+      handleDeliveryError(e);
     }
   };
 
@@ -408,7 +429,7 @@
         this.toHost({ type: 'pong', editedSinceLastPing: this.editedSinceLastPing });
         this.editedSinceLastPing = false;
 
-        if (window.SK_DESKTOP_TRANSPORT) {
+        if (window.SK_DESKTOP_TRANSPORT || window.recoveredOfficeTransport) {
           window.dispatchEvent(new Event('host-ping'));
         }
 
@@ -445,7 +466,7 @@
         return;
 
       case 'host-close':
-        this.showHostCloseModal();
+        this.markInitialHostSessionClosed();
 
         return;
 
@@ -464,10 +485,11 @@
 
         return;
       case 'set-mode':
-        // Mode change is authoritative — only the trusted main app
-        // (origin-pinned above) can demand a view↔edit switch. Dispatched
-        // to wrapper-mount.js's handleSetMode, which tears down the
-        // current editor instance and reconstructs in the new mode.
+        if (d.mode === 'edit' && d.lockHostId) {
+          this.lockHostId = d.lockHostId;
+        }
+
+        // The host changes restrictions on the existing editor
         if (typeof window.handleSetMode === 'function') {
           window.handleSetMode(d.mode, d.lockHolder);
         } else {
@@ -533,13 +555,9 @@
   WrapperPostMessage.prototype.installListener = function () {
     var self = this;
     // Store the handler as an instance property so destroy() can remove it.
-    // Without this, mode-switching leaks listeners — a stale view-mode pm
-    // still receives `load` and races the fresh edit-mode pm, with the
-    // dead listener trying to call openDocument on a destroyed editor.
     this._messageHandler = function (ev) {
-      // Defensive: if this instance was destroyed but the listener is still
-      // somehow attached (e.g. during a race window), bail.
-      if (self._destroyed) {
+      // After recovery, only accept commands from the active bridge session
+      if (self._destroyed || window.isOfficeHostManagedByBridge) {
         return;
       }
 
@@ -589,6 +607,10 @@
         log('locked host origin =', ev.origin);
       }
 
+      if (d.type === 'host-close' && ev.source && ev.source !== self.hostWindow) {
+        return;
+      }
+
       self.handleInbound(d);
     };
 
@@ -596,9 +618,7 @@
     window.postMessage({ __skRequestPort: true }, '*');
   };
 
-  // Tear down: remove the message listener and clear pending state. Called
-  // from wrapper-mount.js before destroying the editor instance during a
-  // mode switch, so the old pm doesn't race the new one for inbound `load`.
+  // Detach the message listener and cancel any scheduled autosave
   WrapperPostMessage.prototype.destroy = function () {
     if (this._destroyed) {
       return;
@@ -611,19 +631,21 @@
       this._messageHandler = null;
     }
 
-    // Explicit save supersedes any pending autosave debounce.
     if (this.autosaveTimer) {
       clearTimeout(this.autosaveTimer);
       this.autosaveTimer = null;
     }
 
-    // pendingSaveId / lastFullBytes intentionally left as-is; they'll be GC'd
-    // with the rest of the instance when wrapper-mount.js drops its reference.
     log('destroyed');
   };
 
+  WrapperPostMessage.prototype.notifyEditorStateChanged = function () {
+    window.dispatchEvent(new Event('office-bridge:editor-state-changed'));
+  };
+
   WrapperPostMessage.prototype.signalReady = function () {
-    this.toHost({ type: 'ready', editorType: this.editorType });
+    this.notifyEditorStateChanged();
+    this.toHost({ type: 'ready', editorType: this.editorType, pageId: this.pageId });
   };
 
   // Configure x2t-bridge once. Idempotent.
@@ -773,6 +795,11 @@
     if (!ab) {
       return self.error('BAD_REQUEST', 'load.bytes must be ArrayBuffer or Uint8Array', requestId);
     }
+
+    // The recovery snapshot exposes the version only after onDocumentReady
+    window.isOfficeDocumentReady = false;
+    self.bridgeBaseSeq = msg.currentSeq ?? null;
+    self.notifyEditorStateChanged();
 
     var uint8 = new Uint8Array(ab);
     var fileName = msg.fileName || 'document';
@@ -954,6 +981,14 @@
   // `saveId` is the correlation id echoed back in `save-ack`.
   WrapperPostMessage.prototype.captureAndSend = function (saveId, formatOverride) {
     var self = this;
+
+    if (typeof window.canSaveOfficeDocument === 'function' && !window.canSaveOfficeDocument()) {
+      log('save deferred — waiting for recovered host and edit lock');
+      self.handleFailedSaveOnClose();
+
+      return;
+    }
+
     var formatByEditor = { word: 'docx', cell: 'xlsx', slide: 'pptx' };
     var ext = formatOverride || formatByEditor[self.editorType] || 'docx';
 
@@ -1023,10 +1058,26 @@
     // Track this save so onSaveAck can correlate
     self.pendingSaveId      = saveId;
     self.editedSincePending = false;
+    self.notifyEditorStateChanged();
 
     x2t.convertFromBin(binBytes, ext).then(function (bytes) {
       return objectPreview ? global.OfficePreview.apply(bytes, objectPreview, iframe.contentWindow) : bytes;
     }).then(function (ooxmlBytes) {
+      if (self.pendingSaveId !== saveId) {
+        return;
+      }
+
+      // Conversion is asynchronous: the host may have disappeared since capture started
+      if (typeof window.canSaveOfficeDocument === 'function' && !window.canSaveOfficeDocument()) {
+        self.onSaveAck({
+          saveId: saveId,
+          ok: false,
+          reason: 'App disconnected before delivery; local changes retained'
+        });
+
+        return;
+      }
+
       var fileName = (self._lastFileName || 'document').replace(/\.[^.]+$/, '') + '.' + ext;
       log('saved ' + fileName + ' (' + ooxmlBytes.length + ' bytes) saveId=' + saveId);
 
@@ -1060,8 +1111,7 @@
       self.lastFullBytes = snapshot;
       // ──────────────────────────────────────────────────────────────
 
-      // Transfer the underlying buffer to avoid copying. The host gets a
-      // detached Uint8Array on the inbound side.
+      // Transfer only the bytes belonging to this document
       var ab = ooxmlBytes.buffer.slice(ooxmlBytes.byteOffset, ooxmlBytes.byteOffset + ooxmlBytes.byteLength);
       self.toHost({
         type:      'saved',
@@ -1071,6 +1121,10 @@
         // legacy alias so existing host code that reads `requestId` keeps working
         requestId: saveId
       }, [ab]);
+
+      if (self.pendingSaveId !== saveId) {
+        return;
+      }
 
       // Watchdog: the host (main app) must ack within saveAckTimeoutMs. If it
       // doesn't — e.g. the main app tab was closed mid-edit — we'd otherwise be
@@ -1090,25 +1144,15 @@
 
         log('save-ack timeout — no confirmation from host for saveId=' + saveId + ' → error');
 
-        self.pendingSaveId = null;
-        self.editedSincePending = false;
-        self.setSaveState('error');
-
-        self.handleFailedSaveOnClose();
-        self.runPendingSaveRequest();
+        self.onSaveAck({ saveId: saveId, ok: false, reason: 'Save confirmation timed out' });
       }, self.saveAckTimeoutMs);
     }).catch(function (err) {
-      if (self.saveAckTimer) {
-        clearTimeout(self.saveAckTimer);
-        self.saveAckTimer = null;
+      if (self.pendingSaveId !== saveId) {
+        return;
       }
 
-      self.setSaveState('error');
-      self.pendingSaveId = null;
       self.error('CONVERT_FROM_BIN_FAILED', err.message || String(err), saveId);
-
-      self.handleFailedSaveOnClose();
-      self.runPendingSaveRequest();
+      self.onSaveAck({ saveId: saveId, ok: false, reason: err.message || String(err) });
     });
   };
 
@@ -1159,6 +1203,35 @@
     }
   };
 
+  WrapperPostMessage.prototype.saveBeforeExitingEditMode = async function () {
+    let hasUnsavedChanges = this.dirty;
+
+    // An active cell only reports dirty after the editor commits its value
+    while (hasUnsavedChanges || this.pendingSaveId !== null || this.isEditingSpreadsheetCell()) {
+      if (this.pendingSaveId === null) {
+        this.requestManualSave();
+
+        // Capture can fail before a save is sent, in which case no ack will arrive
+        if (this.pendingSaveId === null) {
+          return false;
+        }
+      }
+
+      const saveResult = await new Promise(resolve => {
+        this.resolveEditModeExitSave = resolve;
+      });
+
+      if (!saveResult.isSaved) {
+        return false;
+      }
+
+      // The user may have edited past the snapshot while the save was in flight
+      hasUnsavedChanges = saveResult.hasUnsavedChanges;
+    }
+
+    return true;
+  };
+
   // Fire an autosave immediately (timer expired OR tab being backgrounded).
   // Skips if not dirty, or if a previous save is still in flight.
   WrapperPostMessage.prototype.triggerAutosave = function (forceCommit) {
@@ -1179,34 +1252,36 @@
     }
 
     // Background autosave must not interrupt active cell editing.
-    if (forceCommit !== true && this.editorType === 'cell') {
-      var iframe = this.findIframe();
-      var iframeWindow = iframe && iframe.contentWindow;
-      var spreadsheetApi =
-          iframeWindow &&
-          iframeWindow.SSE &&
-          iframeWindow.SSE.controllers &&
-          iframeWindow.SSE.controllers.Main &&
-          iframeWindow.SSE.controllers.Main.api;
+    if (forceCommit !== true && this.isEditingSpreadsheetCell()) {
+      this.autosaveTimer = setTimeout(() => {
+        this.triggerAutosave();
+      }, 1000);
 
-      if (
-          spreadsheetApi &&
-          typeof spreadsheetApi.asc_getCellEditMode === 'function' &&
-          spreadsheetApi.asc_getCellEditMode()
-      ) {
-        var self = this;
-
-        self.autosaveTimer = setTimeout(function () {
-          self.triggerAutosave();
-        }, 1000);
-
-        return;
-      }
+      return;
     }
 
     var saveId = 'auto-' + Date.now();
     log('triggerAutosave fires, saveId=' + saveId);
     this.captureAndSend(saveId, null);
+  };
+
+  WrapperPostMessage.prototype.markInitialHostSessionClosed = function () {
+    if (this.isInitialHostSessionClosed) {
+      return;
+    }
+
+    this.isInitialHostSessionClosed = true;
+    this.showHostCloseModal();
+    this.notifyEditorStateChanged();
+  };
+
+  WrapperPostMessage.prototype.hideHostCloseModal = function () {
+    window.modalManager.hide('main-app-closed-modal');
+    var iframe = this.findIframe();
+
+    if (iframe) {
+      iframe.inert = false;
+    }
   };
 
   WrapperPostMessage.prototype.showHostCloseModal = function () {
@@ -1219,15 +1294,23 @@
 
     var isSavingFailed = window.__editorDirty && typeof window.skSetSaveState === 'function';
 
+    var warning = mainAppClosedModal.querySelector('div.cm-footnote');
+
+    if (warning) {
+      warning.innerText = isSavingFailed ?
+        'The latest changes made in this document could NOT be saved\nbefore the Main Tab was closed and will be lost.' :
+        'All changes were successfully saved before the Main Tab was closed.';
+      warning.style.color = isSavingFailed ? '#FF274B' : '';
+    }
+
     if (isSavingFailed) {
-      var warning = mainAppClosedModal.querySelector('div.cm-footnote');
-
-      if (warning) {
-        warning.innerText = 'The latest changes made in this document could NOT be saved\nbefore the Main Tab was closed and will be lost.';
-        warning.style.color = '#FF274B';
-      }
-
       window.skSetSaveState('error');
+    }
+
+    var iframe = this.findIframe();
+
+    if (iframe) {
+      iframe.inert = true;
     }
 
     window.modalManager.show('main-app-closed-modal');
@@ -1390,11 +1473,8 @@
     this.captureAndSend(saveId, null);
   };
 
-  // Explicit user-initiated save (diskette click). Runs the same capture →
-  // x2t → `saved` path as autosave; captureAndSend flips the state to
-  // 'saving' (disabling the button) and the eventual save-ack drives it to
-  // 'saved'/'error'. Skipped if a save is already in flight. Forces a save
-  // even when not dirty so the click always gives feedback.
+  // Explicit user-initiated save (diskette click or exit from Edit Mode)
+  // Unlike autosave, this also captures an active cell before its dirty event
   WrapperPostMessage.prototype.requestManualSave = function () {
     if (this.pendingSaveId !== null) {
       log('requestManualSave skipped — save already in flight (saveId=' + this.pendingSaveId + ')');
@@ -1423,6 +1503,15 @@
     if (this.saveAckTimer) { clearTimeout(this.saveAckTimer); this.saveAckTimer = null; }
 
     if (msg.ok) {
+      this.bridgeBaseSeq = msg.currentSeq ?? null;
+    }
+
+    // Both outcomes clear the pending save before the editor updates its dirty state
+    this.notifyEditorStateChanged();
+
+    let hasUnsavedChanges = this.dirty;
+
+    if (msg.ok) {
       this.everSaved = true;   // a clean state from here on means "all changes saved"
       // Advance the editor's history "saved point" to the bytes we just
       // persisted. This is what stops a mere cursor click from re-flagging the
@@ -1431,9 +1520,9 @@
       // never advanced. Returns whether the user edited PAST that point during
       // the upload (→ still dirty). Falls back to the pre-edit flag if the
       // iframe hook isn't available.
-      var stillModified = this.markEditorSaved(wasEdited);
+      hasUnsavedChanges = this.markEditorSaved(wasEdited);
 
-      if (stillModified) {
+      if (hasUnsavedChanges) {
         log('save-ack ok, but edited past the saved point during upload — back to dirty');
         this.setSaveState('dirty');
       } else {
@@ -1441,7 +1530,7 @@
         this.setSaveState('saved');
       }
 
-      if (this.closeAfterSaveAck && !stillModified) {
+      if (this.closeAfterSaveAck && !hasUnsavedChanges) {
         this.closeAfterSaveAck = false;
         this.pendingSaveRequest = null;
         window.__editorDirty = false;
@@ -1453,6 +1542,11 @@
       // The next dirty event will restart the timer; or, if the doc is
       // still dirty, the timer might already be queued by a recent edit.
       this.handleFailedSaveOnClose();
+    }
+
+    if (this.resolveEditModeExitSave) {
+      this.resolveEditModeExitSave({ isSaved: msg.ok, hasUnsavedChanges });
+      this.resolveEditModeExitSave = null;
     }
 
     this.runPendingSaveRequest();

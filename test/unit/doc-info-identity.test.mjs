@@ -52,14 +52,14 @@ describe('the identity reaches the editor [adr:0001][fp:ed3daf56]', () => {
 
 	it('wrapper-postmessage primes the iframe before the document opens', () => {
 		const pm = read('wrapper-postmessage.js');
-		const prime = pm.indexOf('self.primeUserIdentity()');
-		const open = pm.indexOf('dispatchWhenReady');
+		const identifyHostUser = pm.indexOf('self.identifyHostUser()');
+		const openDocument = pm.indexOf('self.editor.openDocument(');
 
-		expect(prime).toBeGreaterThan(-1);
-		expect(open).toBeGreaterThan(-1);
+		expect(identifyHostUser).toBeGreaterThan(-1);
+		expect(openDocument).toBeGreaterThan(-1);
 		// Revisions copy their author when they are created, so an identity
 		// that lands after the document opened is already too late.
-		expect(prime).toBeLessThan(open);
+		expect(identifyHostUser).toBeLessThan(openDocument);
 	});
 
 	it('wrapper-postmessage ignores a blank identity instead of storing it', () => {

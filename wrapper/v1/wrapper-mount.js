@@ -77,7 +77,8 @@
     // its `load` postMessage.
     var hasOpener = !!(window.opener && window.opener !== window);
     var hasParent = !!(window.parent && window.parent !== window);
-    var isStandalone = !hasOpener && !hasParent && !window.SK_DESKTOP_TRANSPORT;
+    // A reloaded bridge editor must await its real document, never a demo fixture
+    var isStandalone = !hasOpener && !hasParent && !window.SK_DESKTOP_TRANSPORT && !window.officeEditorContext;
     // Pick the fixture matching the editor type so the standalone smoke test
     // exercises the cascade for the right document family.
     var fixtureExt = type === 'cell' ? 'xlsx' : (type === 'slide' ? 'pptx' : 'docx');
@@ -471,7 +472,10 @@
       }
 
       function handleTurnOnEditModeModalKeyDown(e) {
-          if (!window.modalManager.isActive('turn-on-edit-mode')) {
+          const shouldIgnoreKeyDown = !window.modalManager.isActive('turn-on-edit-mode') ||
+              window.modalManager.isActive('main-app-closed-modal');
+
+          if (shouldIgnoreKeyDown) {
               return;
           }
 
@@ -756,6 +760,10 @@
 
           e.preventDefault();
           e.stopPropagation();
+
+          if (window.modalManager.isActive('main-app-closed-modal')) {
+              return;
+          }
 
           log('save shortcut pressed → requestManualSave');
 
@@ -2003,7 +2011,7 @@
       // old outer-page #mode-button used (request-edit-mode / mode-changed). The
       // host drives the actual mode flip back via set-mode → handleSetMode, which
       // re-renders the button.
-      function onEditButtonClick() {
+      async function onEditButtonClick() {
           if (!pm || !headerEditBtn || headerEditBtn.disabled) {
               return;
           }
@@ -2041,14 +2049,24 @@
               }));
               pm.toHost({ type: 'request-edit-mode' });
           } else if (currentMode === 'edit') {
-              // Save pending changes BEFORE releasing the edit lock, so leaving edit
-              // mode never drops unsaved work. triggerAutosave is a no-op if the doc
-              // isn't dirty or a save is already in flight; when it does fire, the
-              // diskette reflects saving→saved via the shared state funnel.
-              log('user clicked Edit (editing) → save-on-exit + mode-changed: view');
+              // The host releases the edit lock as soon as it receives mode-changed
+              log('user clicked Edit (editing) → save before exiting Edit Mode');
               editModeTransition = 'exiting';
               renderEditButton();
-              pm.triggerAutosave(true);
+
+              const canExitEditMode = await pm.saveBeforeExitingEditMode();
+
+              if (editModeTransition !== 'exiting') {
+                  return;
+              }
+
+              if (!canExitEditMode) {
+                  editModeTransition = null;
+                  renderEditButton();
+
+                  return;
+              }
+
               window.dispatchEvent(new CustomEvent('host-response-start', {
                   detail: {
                       key: 'edit-mode'
@@ -3164,6 +3182,7 @@
     // No mode parameter — we always build with edit mode + edit permissions;
     // view-only is achieved later via asc_setRestriction.
     function constructEditor() {
+      window.isOfficeDocumentReady = false;
       log('constructing editor type=' + type);
       var built = window.buildEditorConfig(type, window.__skHostUser || {});
 
@@ -3858,6 +3877,7 @@
       onAppReady: function () {
         log('onAppReady — initialising postmessage bridge mode=' + currentMode);
         pm = new window.WrapperPostMessage({ editor: editorInstance, editorType: type });
+        window.officeEditorMessenger = pm;
         pm.signalReady();
 
         if (isStandalone) {
@@ -3934,6 +3954,11 @@
       onDocumentReady: function () {
         log('onDocumentReady');
         isDocumentReady = true;
+        window.isOfficeDocumentReady = true;
+
+        if (pm) {
+            pm.notifyEditorStateChanged();
+        }
 
         if (!isEditorRoleKnown) {
           isEditorRoleKnown = true;
@@ -3942,6 +3967,7 @@
 
         window.skSetPrintReady(true);
         bindPresentationSlideVisibilityMenu();
+
         // Phase 2 of the initial-mode setup — uniform across word/cell/slide.
         // By the time the SDK fires onDocumentReady, the editor's Main
         // controller has finished onDocumentContentReady — toolbar.setApi
@@ -4025,8 +4051,15 @@
         // modified flag flips (post-edit, post-undo-to-clean, post-save).
         var dirty = !!(e && e.data);
         log('onDocumentStateChange dirty=' + dirty);
+
         // Track so beforeunload can decide whether to warn.
-        window.__editorDirty = dirty;
+        if (window.__editorDirty !== dirty) {
+            window.__editorDirty = dirty;
+
+            if (pm) {
+                pm.notifyEditorStateChanged();
+            }
+        }
         // pm.onDirtyChanged relays to host (`dirty` postMessage) AND drives
         // the editor-side autosave debounce.
         if (pm) {
@@ -4119,6 +4152,17 @@
     // the main app will send `set-mode: edit` after acquiring the lock to
     // promote it. ───────────────────────────────────────────────────────
     constructEditor();
+
+    if (window.officeEditorContext) {
+      import('./wrapper-editor-recovery.js')
+          .then(function (recovery) {
+            return recovery.initializeEditorRecovery(window.officeEditorContext, function () {
+              return currentMode;
+            });
+      }).catch(function (error) {
+        console.error('[office-bridge] connection failed', error);
+      });
+    }
   }
 
   if (document.readyState === 'loading') {

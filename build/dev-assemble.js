@@ -30,7 +30,7 @@ const ORIGIN  = process.env.ALLOWED_HOST_ORIGIN || 'http://localhost:3000';
 // NOT bundle/fonts/x2t/sdk-runtime — those are heavy + built by initialize).
 const GLUE = [
   'editor-stubs.js', 'wrapper-boot.js', 'wrapper-customization.js',
-  'wrapper-mount.js', 'wrapper-postmessage.js', 'wrapper-heartbeat.js',
+  'wrapper-mount.js', 'wrapper-editor-recovery.js', 'wrapper-postmessage.js', 'wrapper-heartbeat.js',
   'wrapper-modal-manager.js', 'x2t-bridge.js', 'edit-host-demo.html',
   'wrapper-repeat-last-action.js', 'ooxml-preview.js', 'printing.js',
   'sheet-view-filters.js',
