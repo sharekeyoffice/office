@@ -89,6 +89,7 @@ const SELF_FILES = new Set([
   '/edit-host-demo.html',
   '/wrapper-boot.js',
   '/wrapper-mount.js',
+  '/wrapper-editor-recovery.js',
   '/wrapper-customization.js',
   '/wrapper-postmessage.js',
   '/wrapper-modal-manager.js',
