@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { loadX2T } from './x2t-node.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const FONTS = path.resolve(HERE, '..', '..', 'wrapper', 'v1', 'fonts');
+const FONTS = path.resolve(HERE, '..', '..', 'fonts');
 
 const [file, perturbation = 'dup0'] = process.argv.slice(2);
 

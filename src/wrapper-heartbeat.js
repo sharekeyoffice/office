@@ -3,7 +3,7 @@
 // Receives `ping` from the main app, replies `pong`, and shows the
 // #connection-lost-modal if pings stop while the editor tab is visible.
 //
-// Loaded by overlay/edit.html via its OWN <script> tag — deliberately NOT part
+// Loaded by page/edit.html via its OWN <script> tag — deliberately NOT part
 // of the editor-load list (api.js / wrapper-*.js). Keeping the watchdog
 // independent means a failure loading the heavy editor/protocol code can't also
 // kill disconnect detection.

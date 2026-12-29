@@ -30,10 +30,10 @@ JS bundle output (`app.js` + `code.js`) is byte-identical to baseline
 
 ```bash
 # from anywhere, defaults to the sibling web-apps clone
-wrapper/v1/web-apps-overlay/apply-overlay.sh
+patches/web-apps-build/apply-overlay.sh
 
 # explicit path
-wrapper/v1/web-apps-overlay/apply-overlay.sh \
+patches/web-apps-build/apply-overlay.sh \
   --web-apps /path/to/web-apps \
   --editors documenteditor
 
@@ -49,7 +49,7 @@ git pull                                                         # 1. pull upstr
 git checkout HEAD -- build/*.json                                # 2. discard previous overlay
 cd build && npm install                                          # 3. refresh deps if needed
 cd /path/to/sdkjs                                                # 4. our repo
-wrapper/v1/web-apps-overlay/apply-overlay.sh                      # 5. re-apply overlay
+patches/web-apps-build/apply-overlay.sh                      # 5. re-apply overlay
 cd /path/to/web-apps/build && npx grunt deploy-documenteditor    # 6. rebuild
 ```
 

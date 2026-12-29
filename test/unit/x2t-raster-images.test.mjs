@@ -5,7 +5,7 @@ import { convert } from '../support/x2t-node.mjs';
 import { unzip } from '../support/ooxml-normalize.mjs';
 
 const require = createRequire(import.meta.url);
-const bridge = require('../../wrapper/v1/x2t-bridge.js');
+const bridge = require('../../src/x2t-bridge.js');
 const read = relative => new Uint8Array(readFileSync(new URL('../fixtures/' + relative,
   import.meta.url)));
 let converted;

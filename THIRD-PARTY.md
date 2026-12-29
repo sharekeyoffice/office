@@ -3,7 +3,7 @@
 This deployment redistributes the following third-party software and
 assets. Each is the property of its respective authors under the license
 shown. See [NOTICE](NOTICE) for the ONLYOFFICE attribution + statement of
-modifications, and [`wrapper/REGENERATE.md`](wrapper/REGENERATE.md) for how
+modifications, and [`UPGRADING.md`](UPGRADING.md) for how
 each artifact is produced/vendored.
 
 > Verify the marked **(verify)** licenses against the exact upstream
@@ -17,8 +17,8 @@ each artifact is produced/vendored.
 - **Source:** `github.com/ONLYOFFICE/sdkjs`, `github.com/ONLYOFFICE/web-apps`
   at the refs pinned in [`upstream-pins/`](upstream-pins/).
 - **Corresponding source (AGPL §13):** the served editor includes a link to
-  the source — the pinned upstream refs + this repo (`wrapper/` +
-  `wrapper/sdkjs-patches/` + `build/`). Reproduce via `wrapper/REGENERATE.md`.
+  the source — the pinned upstream refs + this repo (`src/` +
+  `patches/` + `build/`). Reproduce via `UPGRADING.md`.
 - **Trademark:** "ONLYOFFICE is a trademark of Ascensio System SIA." Used
   nominatively only.
 
@@ -28,15 +28,15 @@ each artifact is produced/vendored.
   x2t / Ascensio core conversion tooling).
 - **License:** AGPL-3.0.
 - **Source:** `github.com/cryptpad/onlyoffice-x2t-wasm` at the release pinned
-  in [`upstream-pins/x2t.json`](upstream-pins/x2t.json) (`url` + `sha512_url`).
-- **Files:** `wrapper/v1/x2t/{x2t.wasm,x2t.js}` (+ `.br`). Wrapped by our
-  `wrapper/v1/x2t-bridge.js` (AGPL-3.0, original work).
+  in [`upstream-pins/x2t.json`](upstream-pins/x2t.json) (`url` + `sha512`).
+- **Files:** `x2t/{x2t.wasm,x2t.js}` in the site. The build downloads them. Wrapped by our
+  `src/x2t-bridge.js` (AGPL-3.0, original work).
 
-## 3. Bundled fonts — `wrapper/v1/fonts/`
+## 3. Bundled fonts — `fonts/`
 
 Substitution fonts for Microsoft families. **OFL-1.1 requires each font's
 license text to be distributed with it** — ship `LICENSE-<family>.txt`
-alongside the TTFs (see the gap noted in REGENERATE.md §G/H).
+alongside the TTFs (see the gap noted in UPGRADING.md §G/H).
 
 | Family (files) | Substitutes for | Source | License |
 |---|---|---|---|
@@ -46,7 +46,7 @@ alongside the TTFs (see the gap noted in REGENERATE.md §G/H).
 | DejaVu Sans (4) | broad Unicode coverage | `dejavu-fonts.github.io` | Bitstream Vera / DejaVu license (permissive) |
 | OpenSymbol (1) | Symbol / Wingdings / Webdings | LibreOffice | MPL-2.0 / LGPL *(verify)* |
 
-Download commands are preserved in `wrapper/v1/fonts/README.md`.
+Download commands are preserved in `fonts/README.md`.
 
 ## 4. Icon sets
 
@@ -56,12 +56,13 @@ Download commands are preserved in `wrapper/v1/fonts/README.md`.
   modifications to these icons must be released under CC BY-SA 4.0.
   Not trademarked (the restricted items are the ONLYOFFICE *logo* and
   *trade dress*, not the functional icons).
-- **Tab favicons** (`overlay/icons/{word,cell,slide}*.svg`): Sharekey
+- **Tab favicons** (`page/icons/{word,cell,slide}*.svg`): Sharekey
   original work.
 
 ## 5. Build tooling
 
-- `esbuild` (MIT) — used by `wrapper/build/bundle.js`.
+- `esbuild` (MIT) — used by `build/steps/sdk.mjs`.
+- `@go-task/cli` (MIT) and `fflate` (MIT) — run the build and unpack x2t.
 - `grunt` + plugins (MIT) — web-apps build.
 
 ---

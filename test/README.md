@@ -9,7 +9,7 @@ postMessage flow is exercised.
 You need TWO servers running on different ports:
 
 ```
-http://localhost:8080    ← editor (this repo's server/index.js, serves public/)
+http://localhost:8080    ← editor (this repo's dev/server.js, serves public/)
 http://localhost:3000    ← test host (test/server.js, serves test/index.html)
 ```
 
@@ -134,7 +134,7 @@ this smoke passes.
 ## Table Grid SDK regression
 
 After `npm run initialize` has prepared `.cache/upstream/sdkjs` and the patched
-`.cache/sdk/word.editor.bundle.js`, serve the repository root:
+`.cache/sdk/word.js`, serve the repository root:
 
 ```bash
 python3 -m http.server 8090 --bind 127.0.0.1
@@ -201,7 +201,7 @@ production.
 This used to happen if the editor was served with
 `Cross-Origin-Opener-Policy: same-origin` AND opened cross-origin via
 `window.open` — that combination severs `window.opener` and breaks
-postMessage. The current `server/index.js` does NOT set COOP for
+postMessage. The current `dev/server.js` does NOT set COOP for
 exactly this reason.
 
 If you somehow re-introduced COOP `same-origin` (in nginx, a CDN, or

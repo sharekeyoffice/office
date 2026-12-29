@@ -74,7 +74,7 @@
           //      themes via getSuitableLogo's fallback; add imageLight if a
           //      light-on-dark variant is needed for a dark header.
           //      url:'' → logo is not a clickable link. Asset served from
-          //      overlay/icons/ at /icons/sharekey-logo.svg.
+          //      page/icons/ at /icons/sharekey-logo.svg.
           logo: {
             image:     '/icons/sharekey-logo.svg',
             imageDark: '/icons/sharekey-logo-dark.svg',

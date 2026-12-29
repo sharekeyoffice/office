@@ -24,7 +24,7 @@ const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIX = (rel) => path.join(HERE, '..', 'fixtures', rel);
 const read = (rel) => new Uint8Array(readFileSync(FIX(rel)));
-const Bridge = require(path.join(HERE, '..', '..', 'wrapper', 'v1', 'x2t-bridge.js'));
+const Bridge = require(path.join(HERE, '..', '..', 'src', 'x2t-bridge.js'));
 const { prepare, fixOutput, readPngTag, rasterSize } = Bridge._svgSave;
 
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47];
@@ -149,7 +149,7 @@ describe('svg raster size', () => {
 // /working/media; as a data: URL it would bypass the save shim and the save
 // would trap in x2t.
 describe('an inserted SVG goes to /working/media, not into the bin', () => {
-  const stubs = readFileSync(path.join(HERE, '..', '..', 'wrapper', 'v1', 'editor-stubs.js'), 'utf8');
+  const stubs = readFileSync(path.join(HERE, '..', '..', 'src', 'editor-stubs.js'), 'utf8');
 
   it('routes picked files through readFileAsMediaUrl', () => {
     expect(stubs).toMatch(/Promise\.all\(list\.map\(readFileAsMediaUrl\)\)/);

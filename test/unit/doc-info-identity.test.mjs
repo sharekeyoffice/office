@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const read = name => readFileSync(join(REPO, 'wrapper', 'v1', name), 'utf8');
+const read = name => readFileSync(join(REPO, 'src', name), 'utf8');
 
 describe('the wrapper puts a user on DocInfo [adr:0001][fp:ed3daf56]', () => {
 	const stubs = read('editor-stubs.js');

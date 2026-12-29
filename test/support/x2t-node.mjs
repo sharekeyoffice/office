@@ -1,7 +1,7 @@
 /**
  * x2t-node.mjs — load the x2t WASM converter under Node (headless).
  *
- * Mirrors wrapper/v1/x2t-bridge.js's runConversion(), but for Node instead of
+ * Mirrors src/x2t-bridge.js's runConversion(), but for Node instead of
  * the browser. The browser bridge sets a global `Module` then injects x2t.js
  * via a <script> tag; under CommonJS `require` that doesn't work because
  * x2t.js's top-level `var Module` is module-scoped and shadows our global.

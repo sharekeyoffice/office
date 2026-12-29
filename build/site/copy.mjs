@@ -1,13 +1,13 @@
 // Put the site together from build/site-layout.json.
-//   copy.mjs <layout.json> <step output folder> <site folder> [brand folder]
-// The brand folder is copied last, over everything else.
+//   copy.mjs <layout.json> <step output folder> <site folder> [custom folder]
+// The custom folder is copied last, over everything else.
 import fs from 'node:fs';
 import path from 'node:path';
 
-const [layoutFile, cache, site, brand] = process.argv.slice(2);
+const [layoutFile, cache, site, custom] = process.argv.slice(2);
 
 if (!layoutFile || !cache || !site) {
-  console.error('Usage: copy.mjs <layout.json> <step output folder> <site folder> [brand folder]');
+  console.error('Usage: copy.mjs <layout.json> <step output folder> <site folder> [custom folder]');
   process.exit(1);
 }
 
@@ -51,7 +51,7 @@ if (isParent || fs.existsSync(path.join(target, '.git'))) {
 const entries = JSON.parse(fs.readFileSync(layoutFile, 'utf8')).entries
   .map(entry => ({ ...entry, from: entry.from?.replace('{cache}', cache) }));
 
-if (brand) entries.push({ about: 'Brand', from: brand, to: '.' });
+if (custom) entries.push({ about: 'Custom files', from: custom, to: '.' });
 
 const missing = entries.filter(entry => entry.from && !fs.existsSync(entry.from));
 

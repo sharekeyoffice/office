@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
-const decoder = require('../../wrapper/v1/tiff-decoder.js');
+const decoder = require('../../src/tiff-decoder.js');
 const read = name => readFileSync(new URL('../fixtures/images/' + name, import.meta.url));
 const pixels = [
   255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0,
@@ -47,7 +47,7 @@ describe('TIFF decoding before image insertion', () => {
 });
 
 function uploadHarness({ converterFails = false } = {}) {
-  const source = readFileSync(new URL('../../wrapper/v1/editor-stubs.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../../src/editor-stubs.js', import.meta.url), 'utf8');
   const begin = source.indexOf('  function readFileAsDataURL(file)');
   const end = source.indexOf('  if (!patchUploadImageFiles())', begin);
   const svgMedia = [];

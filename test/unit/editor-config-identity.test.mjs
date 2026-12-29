@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 function loadBuildEditorConfig() {
-	const src = readFileSync(join(REPO, 'wrapper', 'v1', 'wrapper-customization.js'), 'utf8');
+	const src = readFileSync(join(REPO, 'src', 'wrapper-customization.js'), 'utf8');
 	const fakeWindow = {};
 	// The file's own last line invokes the IIFE with `window`, so shadowing
 	// `window` as a parameter is enough to capture the export.

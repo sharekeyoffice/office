@@ -28,12 +28,12 @@ Summary of modifications applied on top of upstream ONLYOFFICE:
   1. DocumentServer removed. The editor is repackaged as a static site
      that boots without an OnlyOffice DocumentServer. The missing
      server-side boot steps are synthesized at runtime by
-     `wrapper/v1/editor-stubs.js` (~12 "cascade" patches).
+     `src/editor-stubs.js` (~12 "cascade" patches).
   2. SDK reslimmed. The shipped `sdk-all-min.js` is rebuilt from upstream
-     sdkjs sources by `wrapper/build/bundle.js` (slim editor-mode bundle).
+     sdkjs sources by `build/steps/sdk.mjs` (slim editor-mode bundle).
   3. sdkjs source patch: `__plainFonts` XOR-skip in
      common/Drawings/Externals.js — see
-     `wrapper/sdkjs-patches/0001-externals-plainfonts.patch`.
+     `patches/0001-externals-plainfonts.patch`.
   4. Font set reduced + substituted (Liberation/Carlito/Caladea/DejaVu/
      OpenSymbol) via a hand-written `AllFonts.js` manifest.
   5. Cross-origin postMessage host integration + custom edit.html boot,
@@ -41,11 +41,14 @@ Summary of modifications applied on top of upstream ONLYOFFICE:
   6. web-apps deploy trimmed (help/mobile/embed/locales) for size.
   7. Explicit borders when inserting or applying the Table Grid style,
      for DOCX compatibility with Apple Quick Look; see
-     `wrapper/sdkjs-patches/0002-table-grid-borders.patch`.
+     `patches/0002-table-grid-borders.patch`.
+  8. Other changes to sdkjs: text drawing, cell selection, the formula bar,
+     scrolling, slide drawing, pasted images and Apple Quick Look
+     compatibility. `patches/README.md` lists every patch.
 
 The exact, buildable corresponding source for the AGPL-covered parts is
 this repository plus the pinned upstream refs in `upstream-pins/`; the
-procedure to reproduce it is in `wrapper/REGENERATE.md`.
+procedure to reproduce it is in `UPGRADING.md`.
 
 
 Trademark

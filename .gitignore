@@ -1,7 +1,6 @@
 # Build artifacts
 /.cache/
 /.task/
-/vendor/
 /dist/
 /etalon-public/
 /test/chunk-diff.js
@@ -31,3 +30,7 @@ npm-debug.log*
 /public/
 /public_old/
 public copy/
+
+# Folders of the old build. They can be deleted
+/vendor/
+/wrapper/

@@ -24,7 +24,7 @@ import { unzip } from '../support/ooxml-normalize.mjs';
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
-const BRIDGE_PATH = path.join(REPO, 'wrapper', 'v1', 'x2t-bridge.js');
+const BRIDGE_PATH = path.join(REPO, 'src', 'x2t-bridge.js');
 const FIX = (rel) => path.join(REPO, 'test', 'fixtures', rel);
 const read = (rel) => new Uint8Array(readFileSync(FIX(rel)));
 

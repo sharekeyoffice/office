@@ -20,7 +20,7 @@ Full architecture and deployment notes are maintained separately.
 
 ## DOCX table borders in Quick Look
 
-The SDK patch `wrapper/sdkjs-patches/0002-table-grid-borders.patch` writes
+The SDK patch `patches/0002-table-grid-borders.patch` writes
 explicit borders when inserting a standard Table Grid table or reapplying
 that style. This avoids Quick Look omitting borders inherited from the style.
 It uses the editor's normal history-aware setters, so undo/redo includes the
@@ -76,29 +76,25 @@ Deployment manifests are environment-specific and not included in this repo.
 
 ```
 .
-├── README.md                  this file
-├── package.json               npm scripts (build, start)
-├── server/
-│   └── index.js               dev static server (Node stdlib)
 ├── Taskfile.yml               the build steps and their order
+├── src/                       our code that runs in the editor
+├── page/                      the main page: edit.html, styles, icons
+├── fonts/                     open fonts
+├── patches/                   our changes to the OnlyOffice core, see patches/README.md
+├── upstream-pins/             the packages we take from OnlyOffice and CryptPad, and their versions
 ├── build/
 │   ├── site-layout.json       what goes into the site and where it comes from
 │   ├── fonts.json             the Microsoft fonts to download
-│   ├── steps/                 one script per step: upstream, web-apps, fonts
-│   ├── site/                  the parts of the `site` step: copy, HTML, settings, compress
-│   └── dev.mjs                local server and watch mode
+│   ├── upstream-checks.json   OnlyOffice code that our changes rely on
+│   ├── steps/                 one script per step
+│   └── site/                  the parts of the `site` step: copy, HTML, settings, compress
+├── dev/                       local development only: the server on :8080 and the watch mode
+├── test/                      tests, and a page that acts as the main app
+├── docker/                    nginx image that serves dist/
+├── config.example.json        per-environment config (copy to config.json, gitignored)
 ├── .cache/                    output of the steps before `site` (gitignored)
-├── config.example.json        per-environment config (copy → config.json, gitignored)
-├── upstream-pins/             pinned versions (sdkjs/web-apps git refs, x2t release URL)
-├── overlay/                   files copied LAST over dist/
-│   ├── edit.html              customized: host-origin pinning + connection-lost modal
-│   ├── connection-lost.css
-│   ├── conflict-modal.css     concurrent-edit conflict UI
-│   └── icons/                 per-file-type tab favicons (word/cell/slide .svg)
-├── dist/                      build output — what nginx serves
-└── docker/
-    ├── Dockerfile             nginx:alpine
-    └── nginx.conf             COOP/COEP, gzip_static, no SPA fallback
+├── public/                    the local site (gitignored)
+└── dist/                      the production site (gitignored)
 ```
 
 ## Build
@@ -118,7 +114,7 @@ Deployment manifests are environment-specific and not included in this repo.
 Settings go after `--`, for example `npm run build -- COMPRESS=off OUT=dist`:
 
 - `OUT`: the output folder. It is deleted before the build.
-- `OVERLAY`: a folder that is copied over the site last, for example with your brand.
+- `CUSTOM`: a folder that is copied over the site last, for example with your brand.
 - `MS_FONTS=on`: download the Microsoft fonts (Arial, Times New Roman, Courier New) and use them.
   They are proprietary, so check that you may use them. By default the editor uses the open fonts.
 - `COMPRESS=off`: do not create `.gz` files.
@@ -151,7 +147,7 @@ export ALLOWED_HOST_ORIGIN=https://app.example.com
 
 The build pipeline reads either, validates the shape
 (`https?://host[:port]`), and substitutes the placeholder in
-`overlay/edit.html`. If neither is set, the build fails with a clear
+`page/edit.html`. If neither is set, the build fails with a clear
 error.
 
 ## Updating to a new OnlyOffice release
@@ -166,7 +162,7 @@ error.
 6. Deploy the new image with your own k8s manifests / orchestration.
 
 Detailed cascade verification: see
-[wrapper/REGENERATE.md](wrapper/REGENERATE.md).
+[UPGRADING.md](UPGRADING.md).
 
 ## What this repo is NOT
 
@@ -186,7 +182,7 @@ statement of modifications), and [`THIRD-PARTY.md`](THIRD-PARTY.md)
 (x2t, fonts, icons).
 
 Our own tooling (build scripts, nginx config, Dockerfile,
-`server/index.js`, overlay HTML/CSS, the wrapper glue under `wrapper/`)
+`dev/server.js`, the page in `page/`, the code in `src/`)
 is original work; because it is combined with and serves the AGPL'd
 sdkjs/web-apps, it ships under AGPL-3.0 alongside them.
 
@@ -198,13 +194,13 @@ stated modifications, license link) on top of AGPL; the separate
 
 - **§13 (network use):** the served site must offer *corresponding
   source* to its users — link to the pinned upstream refs + this repo +
-  `wrapper/sdkjs-patches/` + `build/` (an in-editor "Source code" link or
-  `/source` page). Reproduce via [`wrapper/REGENERATE.md`](wrapper/REGENERATE.md).
+  `patches/` + `build/` (an in-editor "Source code" link or
+  `/source` page). Reproduce via [`UPGRADING.md`](UPGRADING.md).
 - **§7 (9.4+):** show "Powered by ONLYOFFICE (modified by Sharekey)" +
   "ONLYOFFICE is a trademark of Ascensio System SIA" + a license link,
-  baked into `dist/edit.html` via `overlay/edit.html`.
+  baked into `dist/edit.html` via `page/edit.html`.
 - **Trademark:** brand is "Sharekey", never "ONLYOFFICE"; no ONLYOFFICE
   logo/trade-dress as our branding; nominative use only.
-- **Notices:** keep upstream license headers — but note `bundle.js` uses
+- **Notices:** keep upstream license headers — but note `build/steps/sdk.mjs` uses
   `legalComments:'none'` and currently strips them; see the caveat in
-  `wrapper/REGENERATE.md`.
+  `UPGRADING.md`.

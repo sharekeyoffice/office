@@ -10,7 +10,7 @@ vars:
 
 tasks:
   build:
-    desc: Build the whole site. OUT=dist OVERLAY=<brand folder> MS_FONTS=off|on COMPRESS=on|off
+    desc: Build the whole site. OUT=dist CUSTOM=<folder> MS_FONTS=off|on COMPRESS=on|off
     cmds:
       - task: upstream
       - task: sdk
@@ -19,7 +19,7 @@ tasks:
       - task: fonts
         vars: { MS_FONTS: '{{.MS_FONTS}}' }
       - task: site
-        vars: { OUT: '{{.OUT}}', OVERLAY: '{{.OVERLAY}}', COMPRESS: '{{.COMPRESS}}', ORIGIN: '{{.ORIGIN}}' }
+        vars: { OUT: '{{.OUT}}', CUSTOM: '{{.CUSTOM}}', COMPRESS: '{{.COMPRESS}}', ORIGIN: '{{.ORIGIN}}' }
 
   # ── Steps ──────────────────────────────────────────────────────
 
@@ -53,7 +53,7 @@ tasks:
       - node build/steps/fonts.mjs build/fonts.json {{.CACHE}}/fonts {{.MS_FONTS | default "off"}}
 
   site:
-    desc: Step 6. Put the site together. OUT=dist OVERLAY=<brand folder> COMPRESS=on|off
+    desc: Step 6. Put the site together. OUT=dist CUSTOM=<folder> COMPRESS=on|off
     vars:
       OUT: '{{.OUT | default "dist"}}'
       COMPRESS: '{{.COMPRESS | default "on"}}'
@@ -65,7 +65,7 @@ tasks:
       - { sh: 'test -f {{.CACHE}}/x2t/x2t.wasm', msg: "The document converter is missing. Run 'task x2t' first." }
       - { sh: 'test -d {{.CACHE}}/fonts', msg: "The fonts step has not run. Run 'task fonts' first." }
     cmds:
-      - node build/site/copy.mjs build/site-layout.json {{.CACHE}} "{{.OUT}}" "{{.OVERLAY}}"
+      - node build/site/copy.mjs build/site-layout.json {{.CACHE}} "{{.OUT}}" "{{.CUSTOM}}"
       - node build/site/image-rasterizer.js "{{.OUT}}"
       - node build/site/boot-scripts.mjs "{{.OUT}}"
       - node build/site/editor-layout.js "{{.OUT}}"
@@ -81,6 +81,15 @@ tasks:
       - { sh: 'test -d {{.CACHE}}/upstream/sdkjs', msg: "The OnlyOffice source is missing. Run 'task upstream' first." }
     cmds:
       - node build/check-upstream.mjs build/upstream-checks.json {{.CACHE}}/upstream
+
+  new-patch:
+    desc: Save your edits in the downloaded sdkjs as a patch. NAME=0013-short-name
+    requires: { vars: [NAME] }
+    preconditions:
+      - { sh: '! git -C {{.CACHE}}/upstream/sdkjs diff --quiet', msg: "There are no edits in {{.CACHE}}/upstream/sdkjs." }
+      - { sh: '! test -e patches/{{.NAME}}.patch', msg: "patches/{{.NAME}}.patch already exists." }
+    cmds:
+      - git -C {{.CACHE}}/upstream/sdkjs diff --output="{{.TASKFILE_DIR}}/patches/{{.NAME}}.patch"
 
   # ── Local work ─────────────────────────────────────────────────
 
@@ -100,4 +109,4 @@ tasks:
     desc: Update public/ after each change and serve it on http://localhost:8080
     cmds:
       - task: sync
-      - node build/dev.mjs
+      - node dev/watch.mjs

@@ -32,11 +32,16 @@ OUT="$(cd "$OUT" && pwd)"
 clone_pinned sdkjs
 clone_pinned web-apps
 
-for patch in "$REPO"/wrapper/sdkjs-patches/*.patch; do
+for patch in "$REPO"/patches/*.patch; do
   echo "→ patch $(basename "$patch")"
   git -C "$OUT/sdkjs" apply "$patch"
 done
 
 # OnlyOffice generates AllFonts.js in its own build, so a clean clone has none.
-cp wrapper/v1/sdk-runtime/common/AllFonts.js "$OUT/sdkjs/common/AllFonts.js"
+cp src/AllFonts.js "$OUT/sdkjs/common/AllFonts.js"
+
+# Save this state, so that `git diff` shows only later edits. `task new-patch` uses it.
+git -C "$OUT/sdkjs" add --all
+git -C "$OUT/sdkjs" -c user.name=build -c user.email=build@localhost -c commit.gpgsign=false \
+  commit --quiet --no-verify -m "our patches"
 echo "✓ upstream ready"

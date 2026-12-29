@@ -29,4 +29,4 @@ The exact download/extract commands are preserved in this directory's
 ## ⚠️ Open item
 `OpenSymbol.ttf` is bundled without its license file. Before shipping, add
 `OpenSymbol-LICENSE.txt` with the LibreOffice/TDF notice for that face and
-update the table above. (Flagged in `wrapper/REGENERATE.md` §G.)
+update the table above. (Flagged in `UPGRADING.md`.)

@@ -25,7 +25,7 @@ Total payload: **~10 MB** for 25 files.
 All commands run from this directory:
 
 ```bash
-cd wrapper/v1/fonts
+cd fonts
 ```
 
 ### Liberation Sans / Serif / Mono — Phase 2.1 (12 files, ~4.4 MB)

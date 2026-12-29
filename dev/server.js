@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// server/index.js — minimal static server for local dev.
+// dev/server.js — minimal static server for local dev.
 //
 // In production, nginx in the Docker image (docker/nginx.conf) serves
 // dist/ — this file is for `npm start` during development only.

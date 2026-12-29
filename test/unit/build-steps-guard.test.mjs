@@ -58,7 +58,7 @@ describe('build steps guard [adr:office-build/0001]', () => {
   it('there is no second list of steps', () => {
     const scripts = readdirSync(path.join(REPO, 'build')).filter(file => /\.(sh|m?js)$/.test(file));
 
-    expect(scripts.sort()).toEqual(['check-upstream.mjs', 'dev.mjs', 'run-bash.js']);
+    expect(scripts.sort()).toEqual(['check-upstream.mjs', 'run-bash.js']);
   });
 
   it('the proprietary Microsoft fonts are off by default', () => {
