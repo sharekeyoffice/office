@@ -1,6 +1,6 @@
 {
   "version": "9.3.0+0",
   "url": "https://github.com/cryptpad/onlyoffice-x2t-wasm/releases/download/v9.3.0%2B0/x2t.zip",
-  "sha512_url": "https://github.com/cryptpad/onlyoffice-x2t-wasm/releases/download/v9.3.0%2B0/x2t.zip.sha512",
-  "comment": "CryptPad's prebuilt x2t WASM. AGPL-3.0. Bump major.minor to match sdkjs version (or take any patch release of the same major)."
+  "sha512": "e82fbf21fcdcff2cbaca5b9a49c3a3d6bc5f5f02ba9b704a7384ceb91e17e979bf7659aaf59f677edf319fde91dd847b419e018f58f38eb1df6ab433a6cd207c",
+  "comment": "The document converter: OnlyOffice x2t, built for the browser by CryptPad. AGPL-3.0. Match major.minor to the sdkjs version. The checksum is published next to the archive as x2t.zip.sha512."
 }

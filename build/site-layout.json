@@ -24,7 +24,7 @@
         "x2t-bridge.js"
       ]
     },
-    { "about": "Document converter", "from": "wrapper/v1/x2t", "to": "x2t", "skip": ["*.br"] },
+    { "about": "x2t.wasm: the document converter. It turns docx, xlsx and pptx into the editor format and back. From CryptPad, see upstream-pins/x2t.json", "from": "{cache}/x2t", "to": "x2t", "skip": ["*.br"] },
     { "about": "Open fonts", "from": "wrapper/v1/fonts", "to": "fonts" },
     { "about": "Microsoft fonts, empty when they are off", "from": "{cache}/fonts", "to": "fonts" },
     {
@@ -48,8 +48,9 @@
       ]
     },
     { "about": "OnlyOffice images and styles for the SDK", "from": "{cache}/web-apps/sdkjs", "to": "sdkjs" },
-    { "about": "Our font list and font engine instead of the OnlyOffice ones", "from": "wrapper/v1/sdk-runtime/common", "to": "sdkjs/common", "files": ["AllFonts.js", "libfont/engine/fonts.js", "libfont/engine/fonts.wasm"] },
-    { "about": "ZIP support for previews of embedded objects", "from": "{cache}/upstream/sdkjs/common/zlib/engine", "to": "sdkjs/common/zlib/engine", "files": ["zlib.js", "zlib.wasm", "zlib_ie.js"] },
+    { "about": "Our list of fonts. OnlyOffice creates this file on its server, which we do not have", "from": "wrapper/v1/sdk-runtime/common/AllFonts.js", "to": "sdkjs/common/AllFonts.js" },
+    { "about": "fonts.wasm: the font engine (FreeType and HarfBuzz). It gives the editor the shapes and sizes of letters. From OnlyOffice sdkjs", "from": "{cache}/upstream/sdkjs/common/libfont/engine", "to": "sdkjs/common/libfont/engine", "files": ["fonts.js", "fonts.wasm"] },
+    { "about": "zlib.wasm: reads and writes ZIP archives, for previews of embedded objects. From OnlyOffice sdkjs", "from": "{cache}/upstream/sdkjs/common/zlib/engine", "to": "sdkjs/common/zlib/engine", "files": ["zlib.js", "zlib.wasm", "zlib_ie.js"] },
     { "about": "Cursors, for example for column resize. Grunt does not copy this file", "from": "{cache}/upstream/sdkjs/common/Images/cursors", "to": "sdkjs/common/Images/cursors", "files": ["svg.json"] },
     { "about": "Word bundle", "from": "{cache}/sdk/word.editor.bundle.js", "to": "sdkjs/word/sdk-all-min.js" },
     { "about": "Sheet bundle", "from": "{cache}/sdk/cell.editor.bundle.js", "to": "sdkjs/cell/sdk-all-min.js" },

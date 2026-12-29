@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const STEPS = ['upstream', 'sdk', 'web-apps', 'fonts', 'site'];
+const STEPS = ['upstream', 'sdk', 'web-apps', 'x2t', 'fonts', 'site'];
 const read = file => readFileSync(path.join(REPO, file), 'utf8');
 
 // the text of each task, by name
@@ -23,7 +23,7 @@ const tasks = readTasks(read('Taskfile.yml'));
 const calls = name => [...tasks[name].matchAll(/^ {6}- task: (\S+)/gm)].map(match => match[1]);
 
 describe('build steps guard [adr:office-build/0001]', () => {
-  it('build calls the five steps in order and does nothing else', () => {
+  it('build calls the steps in order and does nothing else', () => {
     expect(calls('build')).toEqual(STEPS);
     expect(tasks.build.match(/^ {6}- /gm)).toHaveLength(STEPS.length);
   });
@@ -36,11 +36,11 @@ describe('build steps guard [adr:office-build/0001]', () => {
   });
 
   it('a step with input checks it and names the step to run', () => {
-    const inputs = { sdk: ['upstream'], 'web-apps': ['upstream'], site: ['upstream', 'sdk', 'web-apps', 'fonts'] };
+    const inputs = { sdk: ['upstream'], 'web-apps': ['upstream'], site: ['upstream', 'sdk', 'web-apps', 'x2t', 'fonts'] };
 
     for (const [step, needed] of Object.entries(inputs))
       for (const input of needed)
-        expect(tasks[step], step).toMatch(new RegExp(`test -d \\{\\{\\.CACHE\\}\\}/${input}\\b.*Run 'task ${input}' first`));
+        expect(tasks[step], step).toMatch(new RegExp(`test -[df] \\{\\{\\.CACHE\\}\\}/${input}\\b.*Run 'task ${input}' first`));
   });
 
   it('local work uses the same steps', () => {

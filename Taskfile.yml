@@ -15,6 +15,7 @@ tasks:
       - task: upstream
       - task: sdk
       - task: web-apps
+      - task: x2t
       - task: fonts
         vars: { MS_FONTS: '{{.MS_FONTS}}' }
       - task: site
@@ -42,13 +43,18 @@ tasks:
     cmds:
       - node build/run-bash.js steps/web-apps.sh {{.CACHE}}/upstream {{.CACHE}}/web-apps
 
+  x2t:
+    desc: Step 4. Download the document converter (docx, xlsx, pptx)
+    cmds:
+      - node build/steps/x2t.mjs upstream-pins/x2t.json {{.CACHE}}/x2t
+
   fonts:
-    desc: Step 4. Download the Microsoft fonts if MS_FONTS=on. They are proprietary, so they are off by default
+    desc: Step 5. Download the Microsoft fonts if MS_FONTS=on. They are proprietary, so they are off by default
     cmds:
       - node build/steps/fonts.mjs build/fonts.json {{.CACHE}}/fonts {{.MS_FONTS | default "off"}}
 
   site:
-    desc: Step 5. Put the site together. OUT=dist OVERLAY=<brand folder> COMPRESS=on|off
+    desc: Step 6. Put the site together. OUT=dist OVERLAY=<brand folder> COMPRESS=on|off
     vars:
       OUT: '{{.OUT | default "dist"}}'
       COMPRESS: '{{.COMPRESS | default "on"}}'
@@ -57,6 +63,7 @@ tasks:
       - { sh: 'test -d {{.CACHE}}/upstream/sdkjs', msg: "The OnlyOffice source is missing. Run 'task upstream' first." }
       - { sh: 'test -d {{.CACHE}}/sdk', msg: "The bundles are missing. Run 'task sdk' first." }
       - { sh: 'test -d {{.CACHE}}/web-apps/web-apps', msg: "The user interface is missing. Run 'task web-apps' first." }
+      - { sh: 'test -f {{.CACHE}}/x2t/x2t.wasm', msg: "The document converter is missing. Run 'task x2t' first." }
       - { sh: 'test -d {{.CACHE}}/fonts', msg: "The fonts step has not run. Run 'task fonts' first." }
     cmds:
       - node build/site/copy.mjs build/site-layout.json {{.CACHE}} "{{.OUT}}" "{{.OVERLAY}}"

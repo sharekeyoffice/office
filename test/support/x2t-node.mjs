@@ -23,8 +23,8 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-// test/support → repo root → wrapper/v1/x2t
-const X2T_DIR = path.resolve(HERE, '..', '..', 'wrapper', 'v1', 'x2t');
+// `npx task x2t` downloads the converter
+const X2T_DIR = path.resolve(HERE, '..', '..', '.cache', 'x2t');
 const X2T_JS = path.join(X2T_DIR, 'x2t.js');
 
 let modulePromise = null;
@@ -38,7 +38,7 @@ export function loadX2T() {
     try {
       code = readFileSync(X2T_JS, 'utf8');
     } catch (e) {
-      reject(new Error(`Cannot read x2t.js at ${X2T_JS}: ${e.message}`));
+      reject(new Error(`Cannot read x2t.js at ${X2T_JS}. Run 'npx task x2t' first. ${e.message}`));
       return;
     }
 
