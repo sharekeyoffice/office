@@ -1,0 +1,102 @@
+# How the office is built. Run `npx task --list` to see the commands.
+#
+# Each step writes only to its own folder, and `build` calls the steps in order.
+# There is no cache: `build` always runs every step.
+# What goes into the site is listed in build/site-layout.json.
+version: '3'
+
+vars:
+  CACHE: .cache
+
+tasks:
+  build:
+    desc: Build the whole site. OUT=dist OVERLAY=<brand folder> MS_FONTS=off|on COMPRESS=on|off
+    cmds:
+      - task: upstream
+      - task: sdk
+      - task: web-apps
+      - task: fonts
+        vars: { MS_FONTS: '{{.MS_FONTS}}' }
+      - task: site
+        vars: { OUT: '{{.OUT}}', OVERLAY: '{{.OVERLAY}}', COMPRESS: '{{.COMPRESS}}', ORIGIN: '{{.ORIGIN}}' }
+
+  # ── Steps ──────────────────────────────────────────────────────
+
+  upstream:
+    desc: Step 1. Download the pinned OnlyOffice source and apply our patches
+    cmds:
+      - node build/run-bash.js steps/upstream.sh {{.CACHE}}/upstream
+
+  sdk:
+    desc: Step 2. Build the Word, Sheet and Slide bundles
+    preconditions:
+      - { sh: 'test -d {{.CACHE}}/upstream/sdkjs', msg: "The OnlyOffice source is missing. Run 'task upstream' first." }
+    cmds:
+      # the site step compresses the files
+      - node wrapper/build/bundle.js --mode editor --skip-gzip --sdk-dir {{.CACHE}}/upstream/sdkjs --out-dir {{.CACHE}}/sdk
+
+  web-apps:
+    desc: Step 3. Build the OnlyOffice user interface with grunt (slow)
+    preconditions:
+      - { sh: 'test -d {{.CACHE}}/upstream/web-apps', msg: "The OnlyOffice source is missing. Run 'task upstream' first." }
+    cmds:
+      - node build/run-bash.js steps/web-apps.sh {{.CACHE}}/upstream {{.CACHE}}/web-apps
+
+  fonts:
+    desc: Step 4. Download the Microsoft fonts if MS_FONTS=on. They are proprietary, so they are off by default
+    cmds:
+      - node build/steps/fonts.mjs build/fonts.json {{.CACHE}}/fonts {{.MS_FONTS | default "off"}}
+
+  site:
+    desc: Step 5. Put the site together. OUT=dist OVERLAY=<brand folder> COMPRESS=on|off
+    vars:
+      OUT: '{{.OUT | default "dist"}}'
+      COMPRESS: '{{.COMPRESS | default "on"}}'
+      ORIGIN: '{{.ORIGIN | default .ALLOWED_HOST_ORIGIN}}'
+    preconditions:
+      - { sh: 'test -d {{.CACHE}}/upstream/sdkjs', msg: "The OnlyOffice source is missing. Run 'task upstream' first." }
+      - { sh: 'test -d {{.CACHE}}/sdk', msg: "The bundles are missing. Run 'task sdk' first." }
+      - { sh: 'test -d {{.CACHE}}/web-apps/web-apps', msg: "The user interface is missing. Run 'task web-apps' first." }
+      - { sh: 'test -d {{.CACHE}}/fonts', msg: "The fonts step has not run. Run 'task fonts' first." }
+    cmds:
+      - node build/site/copy.mjs build/site-layout.json {{.CACHE}} "{{.OUT}}" "{{.OVERLAY}}"
+      - node build/site/image-rasterizer.js "{{.OUT}}"
+      - node build/site/boot-scripts.mjs "{{.OUT}}"
+      - node build/site/editor-layout.js "{{.OUT}}"
+      - node build/site/settings.mjs "{{.OUT}}" "{{.ORIGIN}}"
+      - node build/site/version-assets.js "{{.OUT}}"
+      - '{{if eq .COMPRESS "on"}}node build/site/compress.mjs "{{.OUT}}"{{end}}'
+
+  # ── Checks ─────────────────────────────────────────────────────
+
+  check-upstream:
+    desc: Check that OnlyOffice still has the code that our changes rely on. Run it after a version update
+    preconditions:
+      - { sh: 'test -d {{.CACHE}}/upstream/sdkjs', msg: "The OnlyOffice source is missing. Run 'task upstream' first." }
+    env:
+      SDKJS: '{{.CACHE}}/upstream/sdkjs'
+      WEB_APPS: '{{.CACHE}}/upstream/web-apps'
+    cmds:
+      - node build/run-bash.js ../scripts/verify-stubs.sh
+      # our lists of SDK files must match the OnlyOffice ones
+      - node wrapper/build/gen-manifest.js --sdk-dir {{.CACHE}}/upstream/sdkjs
+
+  # ── Local work ─────────────────────────────────────────────────
+
+  init:
+    desc: Build the local site in public/. Run it once before `task dev`
+    cmds:
+      - task: build
+        vars: { OUT: public, COMPRESS: 'off', MS_FONTS: '{{.MS_FONTS}}', ORIGIN: '{{.ALLOWED_HOST_ORIGIN | default "http://localhost:3000"}}' }
+
+  sync:
+    desc: Update public/ after a change in our own files
+    cmds:
+      - task: site
+        vars: { OUT: public, COMPRESS: 'off', ORIGIN: '{{.ALLOWED_HOST_ORIGIN | default "http://localhost:3000"}}' }
+
+  dev:
+    desc: Update public/ after each change and serve it on http://localhost:8080
+    cmds:
+      - task: sync
+      - node build/dev.mjs

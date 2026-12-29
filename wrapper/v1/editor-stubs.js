@@ -237,9 +237,9 @@
   // Arial→index 0→g_font_files[0], and flipping that file's Id from
   // 'LiberationSans-Regular.ttf' to 'arial.ttf' makes the engine fetch the real
   // Arial from /fonts/arial.ttf. The real fonts are NOT in git — they're fetched
-  // at build time by build/fetch-mscorefonts.sh (Microsoft's installer, EULA).
+  // at build time by the `fonts` step (Microsoft's installer, EULA).
   //
-  // SK_REAL_MSCOREFONTS is toggled by that script (off in the committed source).
+  // build/site/settings.mjs sets SK_REAL_MSCOREFONTS: on if the fonts are in the site.
   //
   // ---------------------------------------------------------------------
   var SK_REAL_MSCOREFONTS = true;

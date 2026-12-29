@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Apply the wrapper build-config overlay to a web-apps checkout.
 #
-# NOTE: NOT used by the office build. build/03-deploy-web-apps.sh builds the
-# full web-apps and slims afterward via build/05-prune.sh. This script is the
+# NOTE: NOT used by the office build. The `web-apps` step builds the
+# full web-apps, and build/site-layout.json leaves out the parts we do not use. This script is the
 # ALTERNATIVE pre-build slimming path (edits build/{editor}.json so grunt emits
 # a slim deploy). Kept for reference / standalone web-apps builds.
 #

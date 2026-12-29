@@ -13,7 +13,7 @@ RUN rm /etc/nginx/conf.d/default.conf
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 
 # Copy the built static site.
-# `dist/` must exist at build time — run `npm run build` (bash build/build.sh) first.
+# `dist/` must exist at build time — run `npm run build` first.
 COPY dist /usr/share/nginx/html
 
 RUN chmod -R a+rX /usr/share/nginx/html

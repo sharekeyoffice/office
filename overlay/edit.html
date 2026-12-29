@@ -126,7 +126,7 @@
         <!-- Pre-mount: validate opener. If the editor was opened directly
        (no opener), refuse to mount and show error.
        The allowed main app origin is BAKED INTO this file at build
-       time — see build/04-assemble-dist.sh which substitutes the
+       time — see build/site/settings.mjs, which substitutes the
        __ALLOWED_HOST_ORIGIN__ placeholder. -->
         <script>
             (function () {
@@ -134,7 +134,7 @@
 
                 // Substituted by build pipeline. If you see the literal placeholder
                 // string at runtime, the build's substitution step didn't run —
-                // re-run `bash build/build.sh`.
+                // re-run `npm run build`.
                 var ALLOWED_HOST_ORIGIN = "__ALLOWED_HOST_ORIGIN__";
 
                 // Sanity: refuse to run if substitution didn't happen.

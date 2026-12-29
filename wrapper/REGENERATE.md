@@ -51,24 +51,24 @@ Legend: **UPSTREAM-VERBATIM** · **DERIVED** (documented transform of an
 upstream file) · **ORIGINAL** (our source — not regenerated, purpose
 documented) · **VENDORED-BINARY** (pinned third-party binary).
 
-### A. Editor bundles — `wrapper/v1/bundle/*.editor.bundle.js{,.gz,.br}`  · DERIVED
+### A. Editor bundles — `.cache/sdk/*.editor.bundle.js{,.gz,.br}`  · DERIVED
 
 Produced by [`wrapper/build/bundle.js`](build/bundle.js) from sdkjs source.
 
 ```bash
-# from sharekey-office/, after 01-pull-upstream.sh has cloned vendor/sdkjs:
+# from sharekey-office/, after `npx task upstream` has cloned .cache/upstream/sdkjs:
 # ⚠️ PREREQUISITE: stage our hand-written AllFonts.js into the sdk tree FIRST.
 # A clean upstream clone has NO common/AllFonts.js (OnlyOffice generates it at
 # build time); the manifest references it, so the bundle is wrong (and ~1.4 KB
 # short per editor) without this copy. A local dev sdkjs dir masks this because
 # the file is already sitting there.
-cp wrapper/v1/sdk-runtime/common/AllFonts.js vendor/sdkjs/common/AllFonts.js
+cp wrapper/v1/sdk-runtime/common/AllFonts.js .cache/upstream/sdkjs/common/AllFonts.js
 
 cd wrapper
-node build/bundle.js --mode editor --editor word  --sdk-dir ../vendor/sdkjs
-node build/bundle.js --mode editor --editor cell  --sdk-dir ../vendor/sdkjs
-node build/bundle.js --mode editor --editor slide --sdk-dir ../vendor/sdkjs
-# → wrapper/v1/bundle/{word,cell,slide}.editor.bundle.js (+ .gz/.br)
+node build/bundle.js --mode editor --editor word  --sdk-dir ../.cache/upstream/sdkjs --out-dir ../.cache/sdk
+node build/bundle.js --mode editor --editor cell  --sdk-dir ../.cache/upstream/sdkjs --out-dir ../.cache/sdk
+node build/bundle.js --mode editor --editor slide --sdk-dir ../.cache/upstream/sdkjs --out-dir ../.cache/sdk
+# → .cache/sdk/{word,cell,slide}.editor.bundle.js (+ .gz/.br)
 ```
 
 - `--sdk-dir` is the **new flag** (see "bundle.js change" below) that points
@@ -95,8 +95,8 @@ On upgrade: re-pull `configs/*.json`, re-derive `scripts-*.js`, then run
 
 ### C. sdkjs patches — `wrapper/sdkjs-patches/*.patch` · DERIVED
 
-`build/01-pull-upstream.sh` applies every patch after checking out the pinned
-SDK, before step 02 compiles the editor bundles:
+The `upstream` build step applies every patch after checking out the pinned
+SDK, before the `sdk` step compiles the editor bundles:
 
 - `0001-externals-plainfonts.patch`: the `__plainFonts` XOR-skip in
   `common/Drawings/Externals.js`, so our plain TTFs are not XOR-mangled.
@@ -111,9 +111,9 @@ For example, capture the font patch from a modified SDK checkout:
 ```bash
 # capture once, from the sdkjs checkout that has the edit:
 git -C <sdkjs> diff common/Drawings/Externals.js > wrapper/sdkjs-patches/0001-externals-plainfonts.patch
-# apply all patches after checkout (already done by 01-pull-upstream.sh):
+# apply all patches after checkout (already done by `npx task upstream`):
 for patch in "$PWD"/wrapper/sdkjs-patches/*.patch; do
-  git -C vendor/sdkjs apply "$patch"
+  git -C .cache/upstream/sdkjs apply "$patch"
 done
 ```
 
@@ -135,7 +135,7 @@ runbook 07). It is our original work.
 > manifest lists `../common/AllFonts.js`, so `bundle.js` embeds it into
 > `sdk-all-min.js`. A clean upstream sdkjs clone does **not** contain
 > `common/AllFonts.js` → the bundle is wrong without staging our copy into
-> `vendor/sdkjs/common/AllFonts.js` before building (see §A). This is the one
+> `.cache/upstream/sdkjs/common/AllFonts.js` before building (see §A). This is the one
 > hidden dependency a local dev sdkjs dir silently satisfies. `01-pull-upstream.sh`
 > must perform this copy after checkout (along with applying the patches).
 
@@ -145,8 +145,8 @@ Copied as-is from `sdkjs/common/libfont/engine/` at the pinned ref
 (HarfBuzz/FreeType shaping engine). ONLYOFFICE-copyrighted, AGPL-3.0.
 
 ```bash
-cp vendor/sdkjs/common/libfont/engine/fonts.js   wrapper/v1/sdk-runtime/common/libfont/engine/
-cp vendor/sdkjs/common/libfont/engine/fonts.wasm wrapper/v1/sdk-runtime/common/libfont/engine/
+cp .cache/upstream/sdkjs/common/libfont/engine/fonts.js   wrapper/v1/sdk-runtime/common/libfont/engine/
+cp .cache/upstream/sdkjs/common/libfont/engine/fonts.wasm wrapper/v1/sdk-runtime/common/libfont/engine/
 ```
 
 ### F. x2t — `wrapper/v1/x2t/{x2t.wasm,x2t.js}{,.br}` · VENDORED-BINARY
@@ -202,27 +202,22 @@ Today `bundle.js` derives the sdkjs root as `path.resolve(__dirname,'..','..')`
 sdkjs. To run from `wrapper/`, add a `--sdk-dir` flag (and/or `OO_SDK_DIR`
 env) that overrides `SDK_DIR`, while keeping the **manifest dir** resolved
 relative to `bundle.js` itself (so `scripts-*.js` are read from `wrapper/`).
-~5 lines. Output dir stays `wrapper/v1/bundle/`.
+~5 lines. The build passes `--out-dir .cache/sdk`.
 
 ## End-to-end regeneration (clean room)
 
 ```bash
 cd sharekey-office
-bash build/01-pull-upstream.sh      # clone sdkjs+web-apps @ pins → vendor/; THEN:
-                                    #   git -C vendor/sdkjs apply wrapper/sdkjs-patches/*.patch
-                                    #   cp wrapper/v1/sdk-runtime/common/AllFonts.js vendor/sdkjs/common/  ← REQUIRED (§A/§D)
-                                    #   (x2t is committed in wrapper/v1/x2t)
-bash build/02-build-bundles.sh      # node wrapper/build/gen-manifest.js --sdk-dir vendor/sdkjs --verify
-                                    # node wrapper/build/bundle.js --mode editor --sdk-dir ../vendor/sdkjs (× word/cell/slide)
-#   E,G already in wrapper/ (committed); B,C,D-staging done by 01/02; H is ORIGINAL (in repo)
-bash build/03-deploy-web-apps.sh    # grunt deploy-common-component + per-editor; inject-boot.sh
-bash build/04-assemble-dist.sh      # assemble dist/ + overlay + __ALLOWED_HOST_ORIGIN__
-bash build/05-prune.sh
+npx task upstream    # clone sdkjs + web-apps at the pins, apply our patches, add AllFonts.js
+npx task sdk         # check the manifests, then bundle word / cell / slide
+npx task web-apps    # grunt deploy-common-component + one target per editor
+npx task fonts       # Microsoft fonts, only with MS_FONTS=on
+npx task site        # put dist/ together, see build/site-layout.json
 ```
 
-> **Verified 2026-06-02:** steps through `02` reproduce the deployed
-> `sdk-all-min.js` bundles **byte-for-byte from a clean `vendor/sdkjs` clone**
-> (see Equivalence proof below). Steps `03+` (web-apps grunt) are not
+> **Verified 2026-06-02:** steps through `sdk` reproduce the deployed
+> `sdk-all-min.js` bundles **byte-for-byte from a clean `.cache/upstream/sdkjs` clone**
+> (see Equivalence proof below). The later steps (web-apps grunt) are not
 > byte-deterministic.
 
 **Equivalence check (first time only):** diff the regenerated tree against
@@ -239,12 +234,12 @@ Any structural diff = an undocumented local tweak → document it here or drop i
 
 Done twice. First against the local dev sdkjs; then — the real test —
 against a **fresh `git fetch` of `github.com/ONLYOFFICE/sdkjs` @ `b2f0aa1d5c`
-into `vendor/sdkjs`** (no local sdkjs source used), patch applied, AllFonts
+into `.cache/upstream/sdkjs`** (no local sdkjs source used), patch applied, AllFonts
 staged, manifests regenerated, bundles built via `wrapper/build/bundle.js`:
 
 | step | result |
 |---|---|
-| `gen-manifest.js --verify` (from vendor/sdkjs) | ✅ all 3 manifests regenerate byte-exact (438/399/386) |
+| `gen-manifest.js --verify` (from .cache/upstream/sdkjs) | ✅ all 3 manifests regenerate byte-exact (438/399/386) |
 | bundles vs deployed `public/sdkjs/<ed>/sdk-all-min.js{,.gz,.br}` | ✅ **9/9 byte-identical** |
 
 → **The editor engine (`sdk-all-min.js`) reproduces byte-for-byte from a

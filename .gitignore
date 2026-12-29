@@ -1,4 +1,6 @@
 # Build artifacts
+/.cache/
+/.task/
 /vendor/
 /dist/
 /etalon-public/

@@ -21,7 +21,7 @@ the same hostname. That's enough to exercise cross-origin postMessage.
 Either run the full build pipeline:
 
 ```bash
-bash build/build.sh
+npm run initialize
 ```
 
 Or copy files manually (see the "manual public/ setup" notes
@@ -133,8 +133,8 @@ this smoke passes.
 
 ## Table Grid SDK regression
 
-After `npm run initialize` has prepared `vendor/sdkjs` and the patched
-`wrapper/v1/bundle/word.editor.bundle.js`, serve the repository root:
+After `npm run initialize` has prepared `.cache/upstream/sdkjs` and the patched
+`.cache/sdk/word.editor.bundle.js`, serve the repository root:
 
 ```bash
 python3 -m http.server 8090 --bind 127.0.0.1

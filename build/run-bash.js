@@ -8,9 +8,9 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const scriptArg = process.argv[2];
+const [scriptArg, ...scriptArgs] = process.argv.slice(2);
 if (!scriptArg) {
-  console.error('Usage: node build/run-bash.js <script-under-build/>');
+  console.error('Usage: node build/run-bash.js <script-under-build/> [arguments]');
   process.exit(1);
 }
 
@@ -66,7 +66,7 @@ function resolveBash() {
 const bash = resolveBash();
 const relScript = path.relative(repo, script).replace(/\\/g, '/');
 
-const result = spawnSync(bash, [relScript], {
+const result = spawnSync(bash, [relScript, ...scriptArgs], {
   cwd: repo,
   stdio: 'inherit',
   env: process.env,

@@ -4,12 +4,11 @@
   "private": true,
   "description": "Static-site deployment of the OnlyOffice v1 editor wrapper for office.hostname.com",
   "scripts": {
-    "initialize": "node build/run-bash.js initialize.sh",
-    "assemble": "node build/dev-assemble.js --watch",
-    "sync": "node build/dev-assemble.js",
-    "build": "node build/run-bash.js build.sh",
+    "initialize": "task init",
+    "assemble": "task dev",
+    "sync": "task sync",
+    "build": "task build",
     "start": "node server/index.js",
-    "dev": "PORT=8080 node server/index.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:host": "node test/server.js",
@@ -17,6 +16,7 @@
     "docker:run": "docker run --rm -p 8080:80 sharekey-office:local"
   },
   "devDependencies": {
+    "@go-task/cli": "3.55.0",
     "esbuild": "0.24.2",
     "utif": "3.1.0",
     "vitest": "^4.1.8"

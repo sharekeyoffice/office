@@ -70,7 +70,7 @@ if (require.main === module) {
   const outputDir = process.argv[2];
 
   if (!outputDir) {
-    throw new Error('Usage: node version-editor-assets.js <output directory>');
+    throw new Error('Usage: node version-assets.js <output directory>');
   }
 
   versionEditorAssets(path.resolve(outputDir));

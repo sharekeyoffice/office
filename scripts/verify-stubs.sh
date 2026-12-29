@@ -8,25 +8,28 @@
 # one-liner from the cascade verification notes.
 #
 # Usage:
-#   ./verify-stubs.sh
+#   npx task check-upstream
 #
-# Run AFTER build/01-pull-upstream.sh has cloned the pinned upstream into
-# vendor/ — this checks the exact sources the build will bundle.
+# Run AFTER `npx task upstream` has downloaded the pinned upstream into
+# .cache/upstream/ — this checks the exact sources the build will bundle.
 #
 # Env vars (override the defaults below):
-#   SDKJS      path to sdkjs/    (default: <repo>/vendor/sdkjs)
-#   WEB_APPS   path to web-apps/ (default: <repo>/vendor/web-apps)
+#   SDKJS      path to sdkjs/    (default: <repo>/.cache/upstream/sdkjs)
+#   WEB_APPS   path to web-apps/ (default: <repo>/.cache/upstream/web-apps)
 
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SDKJS="${SDKJS:-$REPO/vendor/sdkjs}"
-WEB_APPS="${WEB_APPS:-$REPO/vendor/web-apps}"
+SDKJS="${SDKJS:-$REPO/.cache/upstream/sdkjs}"
+WEB_APPS="${WEB_APPS:-$REPO/.cache/upstream/web-apps}"
 
 red()    { printf '\033[31m%s\033[0m' "$1"; }
 green()  { printf '\033[32m%s\033[0m' "$1"; }
 yellow() { printf '\033[33m%s\033[0m' "$1"; }
 
+failed=0
+
+# A failed check is counted and does not stop the script, so one run shows all of them.
 check() {
   local layer="$1"
   local desc="$2"
@@ -42,7 +45,7 @@ check() {
   fi
   printf "%-6s %s — %s\n" "$layer" "$(red '🔴')" "$desc"
   printf "%-6s        searched: %s/%s\n" "" "$path" "$pattern"
-  return 1
+  failed=$((failed + 1))
 }
 
 echo "Cascade guard verification"
@@ -150,5 +153,9 @@ check "11"  "ComboBoxFonts createImageData (OOM site we bypass)" \
       "$WEB_APPS/apps/common/main/lib/component/ComboBoxFonts.js"
 
 echo
-echo "If any layer is 🔴, that symbol moved or got removed upstream."
-echo "Read the corresponding cascade layer notes for next steps."
+if [[ "$failed" -gt 0 ]]; then
+  echo "$failed check(s) failed 🔴. The symbol moved or was removed upstream."
+  echo "Read the corresponding cascade layer notes for next steps."
+  exit 1
+fi
+echo "All checks passed."

@@ -27,7 +27,7 @@ It uses the editor's normal history-aware setters, so undo/redo includes the
 borders. Other table styles and document loading retain upstream behavior.
 Existing Table Grid tables gain explicit borders when that style is reapplied.
 
-The patch is applied by `build/01-pull-upstream.sh` and compiled by step 02;
+The patch is applied by the `upstream` build step and compiled by the `sdk` step;
 wrapper-only `npm run sync` does not rebuild the SDK. The
 [SDK regression page](test/README.md#table-grid-sdk-regression) tests the real
 model, style changes and undo/redo without adding runtime dependencies.
@@ -45,11 +45,12 @@ cp config.example.json config.json
 cat upstream-pins/sdkjs.json     # adjust the ref
 cat upstream-pins/web-apps.json
 
-# 3. Build (~3 min: pulls upstream, runs grunt + bundle.js, prunes)
-bash build/build.sh
+# 3. Build the local site once (downloads and compiles OnlyOffice)
+npm install
+npm run initialize                # → public/
 
-# 4. Local dev server
-npm start                         # serves dist/ on :8080
+# 4. Serve it on :8080 and update it after each change
+npm run assemble
 
 # 5. Open in a browser via the main app flow:
 #    From your main app at the configured origin, run:
@@ -60,7 +61,8 @@ npm start                         # serves dist/ on :8080
 ## Production deploy (kubectl)
 
 ```bash
-# Build + tag image
+# Build dist/, then build + tag the image
+npm run build
 TAG=v9.3.0+0
 docker build -t registry.hostname.com/sharekey-office:$TAG -f docker/Dockerfile .
 docker push registry.hostname.com/sharekey-office:$TAG
@@ -78,13 +80,14 @@ Deployment manifests are environment-specific and not included in this repo.
 ├── package.json               npm scripts (build, start)
 ├── server/
 │   └── index.js               dev static server (Node stdlib)
-├── build/                     build orchestration
-│   ├── build.sh
-│   ├── 01-pull-upstream.sh
-│   ├── 02-build-bundles.sh
-│   ├── 03-deploy-web-apps.sh
-│   ├── 04-assemble-dist.sh
-│   └── 05-prune.sh
+├── Taskfile.yml               the build steps and their order
+├── build/
+│   ├── site-layout.json       what goes into the site and where it comes from
+│   ├── fonts.json             the Microsoft fonts to download
+│   ├── steps/                 one script per step: upstream, web-apps, fonts
+│   ├── site/                  the parts of the `site` step: copy, HTML, settings, compress
+│   └── dev.mjs                local server and watch mode
+├── .cache/                    output of the steps before `site` (gitignored)
 ├── config.example.json        per-environment config (copy → config.json, gitignored)
 ├── upstream-pins/             pinned versions (sdkjs/web-apps git refs, x2t release URL)
 ├── overlay/                   files copied LAST over dist/
@@ -97,6 +100,32 @@ Deployment manifests are environment-specific and not included in this repo.
     ├── Dockerfile             nginx:alpine
     └── nginx.conf             COOP/COEP, gzip_static, no SPA fallback
 ```
+
+## Build
+
+[`Taskfile.yml`](Taskfile.yml) lists every build step. It is run by
+[Task](https://taskfile.dev), which `npm install` puts into `node_modules`.
+
+| Command | What it does |
+|---|---|
+| `npm run build` | Runs all steps and writes `dist/` |
+| `npm run initialize` | Runs all steps and writes `public/` for local work |
+| `npm run assemble` | Serves `public/` and updates it after each change in our own files |
+| `npm run sync` | Updates `public/` once |
+| `npx task --list` | Shows all steps |
+| `npx task <step>` | Runs one step, for example `npx task web-apps` |
+
+Settings go after `--`, for example `npm run build -- COMPRESS=off OUT=dist`:
+
+- `OUT`: the output folder. It is deleted before the build.
+- `OVERLAY`: a folder that is copied over the site last, for example with your brand.
+- `MS_FONTS=on`: download the Microsoft fonts (Arial, Times New Roman, Courier New) and use them.
+  They are proprietary, so check that you may use them. By default the editor uses the open fonts.
+- `COMPRESS=off`: do not create `.gz` files.
+
+To add a file to the site, add it to [`build/site-layout.json`](build/site-layout.json).
+
+With `MS_FONTS=on`, the build needs `cabextract` (macOS: `brew install cabextract`). On Windows, the `upstream` and `web-apps` steps need Git Bash.
 
 ## Per-environment config
 
@@ -129,10 +158,12 @@ error.
 
 1. Edit `upstream-pins/sdkjs.json` and `upstream-pins/web-apps.json`
    to reference the new tag.
-2. Run `bash build/build.sh`.
-3. Smoke test locally with `npm start`.
-4. Tag a new image (`v9.4.0+0` or similar), push to registry.
-5. Deploy the new image with your own k8s manifests / orchestration.
+2. Run `npx task upstream` and then `npx task check-upstream`. The check shows
+   whether OnlyOffice still has the code that our changes rely on.
+3. Run `npm run initialize`.
+4. Smoke test locally with `npm run assemble`.
+5. Tag a new image (`v9.4.0+0` or similar), push to registry.
+6. Deploy the new image with your own k8s manifests / orchestration.
 
 Detailed cascade verification: see
 [wrapper/REGENERATE.md](wrapper/REGENERATE.md).

@@ -10,7 +10,7 @@
 //      ONLYOFFICE trademark policy (brand must read "Sharekey").
 //   2. SDK loader hints: same as the existing v0 viewer pattern.
 //
-// Injected into web-apps/deploy/.../index.html by inject-boot.sh after each
+// Injected into web-apps/deploy/.../index.html by build/site/boot-scripts.mjs in each
 // grunt build. Must execute BEFORE require(['app']) in the deployed bootstrap.
 //
 // Idempotent — running twice is a no-op (we check before patching).

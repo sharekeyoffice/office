@@ -7,9 +7,9 @@ wrapper itself (`../wrapper/`) is in-repo, so a version bump is essentially
 
 | File | Pins | Consumed by |
 |---|---|---|
-| `sdkjs.json` | upstream **`ONLYOFFICE/sdkjs`** (document model + canvas SDK) | `build/01-pull-upstream.sh` → `git clone`/checkout into `vendor/sdkjs` |
-| `web-apps.json` | upstream **`ONLYOFFICE/web-apps`** (editor UI shell) | `build/01-pull-upstream.sh` → `vendor/web-apps` (then grunt in `03`) |
-| `x2t.json` | **CryptPad `onlyoffice-x2t-wasm`** release (the WASM converter) | provenance for `wrapper/v1/x2t/` (committed); `01` re-downloads from `url` only if the committed WASM is missing |
+| `sdkjs.json` | upstream **`ONLYOFFICE/sdkjs`** (document model + canvas SDK) | the `upstream` build step → `.cache/upstream/sdkjs` |
+| `web-apps.json` | upstream **`ONLYOFFICE/web-apps`** (editor UI shell) | the `upstream` build step → `.cache/upstream/web-apps` (then grunt in the `web-apps` step) |
+| `x2t.json` | **CryptPad `onlyoffice-x2t-wasm`** release (the WASM converter) | provenance for `wrapper/v1/x2t/` (committed); the build does not download it |
 
 ## Fields
 

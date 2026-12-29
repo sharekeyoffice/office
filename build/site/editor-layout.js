@@ -124,7 +124,7 @@ module.exports = injectEditorLayout;
 
 if (require.main === module) {
   if (!process.argv[2]) {
-    throw new Error('Usage: node inject-editor-layout.js <site-root>');
+    throw new Error('Usage: node editor-layout.js <site-root>');
   }
 
   injectEditorLayout(process.argv[2]);

@@ -1,0 +1,10 @@
+{
+  "about": "Microsoft Core Fonts for the Web. PROPRIETARY, pending legal sign-off, see THIRD-PARTY.md. They are downloaded at build time from the original installers and are never committed.",
+  "mirror": "https://downloads.sourceforge.net/corefonts",
+  "installers": ["arial32.exe", "times32.exe", "courie32.exe"],
+  "files": [
+    "arial.ttf", "ariali.ttf", "arialbd.ttf", "arialbi.ttf",
+    "times.ttf", "timesi.ttf", "timesbd.ttf", "timesbi.ttf",
+    "cour.ttf", "couri.ttf", "courbd.ttf", "courbi.ttf"
+  ]
+}

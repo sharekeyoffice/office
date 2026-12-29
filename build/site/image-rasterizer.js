@@ -11,7 +11,7 @@ function buildImageRasterizer(outputDirectory) {
   }).join('\n');
 
   esbuild.buildSync({
-    entryPoints: [path.join(__dirname, '../wrapper/v1/image-rasterizer.js')],
+    entryPoints: [path.join(__dirname, '../../wrapper/v1/image-rasterizer.js')],
     outfile: path.join(outputDirectory, 'image-rasterizer.js'),
     bundle: true,
     platform: 'browser',

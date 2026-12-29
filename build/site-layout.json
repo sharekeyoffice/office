@@ -1,0 +1,61 @@
+{
+  "about": [
+    "What goes into the site and where it comes from. Entries are applied in order, and a later entry overwrites an earlier one.",
+    "{cache} is the folder with the output of the other build steps.",
+    "files: copy only these. skip: leave these out; {a,b} means a or b, and a line that starts with ! brings files back. text: create a small file."
+  ],
+  "entries": [
+    {
+      "about": "Our own code",
+      "from": "wrapper/v1",
+      "to": ".",
+      "files": [
+        "editor-stubs.js",
+        "ooxml-preview.js",
+        "printing.js",
+        "sheet-view-filters.js",
+        "wrapper-boot.js",
+        "wrapper-customization.js",
+        "wrapper-heartbeat.js",
+        "wrapper-modal-manager.js",
+        "wrapper-mount.js",
+        "wrapper-postmessage.js",
+        "wrapper-repeat-last-action.js",
+        "x2t-bridge.js"
+      ]
+    },
+    { "about": "Document converter", "from": "wrapper/v1/x2t", "to": "x2t", "skip": ["*.br"] },
+    { "about": "Open fonts", "from": "wrapper/v1/fonts", "to": "fonts" },
+    { "about": "Microsoft fonts, empty when they are off", "from": "{cache}/fonts", "to": "fonts" },
+    {
+      "about": "OnlyOffice user interface without the parts we do not use",
+      "from": "{cache}/web-apps/web-apps",
+      "to": "web-apps",
+      "skip": [
+        "apps/{documenteditor,spreadsheeteditor,presentationeditor}/main/resources/help",
+        "apps/{documenteditor,spreadsheeteditor,presentationeditor}/main/ie",
+        "apps/{documenteditor,spreadsheeteditor,presentationeditor}/mobile",
+        "apps/{documenteditor,spreadsheeteditor,presentationeditor}/embed",
+        "apps/{documenteditor,spreadsheeteditor,presentationeditor}/forms",
+        "apps/common/mobile",
+        "apps/pdfeditor",
+        "apps/visioeditor",
+        "apps/forms",
+        "apps/**/*.js.map",
+        "apps/**/*.css.map",
+        "apps/{documenteditor,spreadsheeteditor,presentationeditor}/main/locale/*",
+        "!apps/{documenteditor,spreadsheeteditor,presentationeditor}/main/locale/en.json"
+      ]
+    },
+    { "about": "OnlyOffice images and styles for the SDK", "from": "{cache}/web-apps/sdkjs", "to": "sdkjs" },
+    { "about": "Our font list and font engine instead of the OnlyOffice ones", "from": "wrapper/v1/sdk-runtime/common", "to": "sdkjs/common", "files": ["AllFonts.js", "libfont/engine/fonts.js", "libfont/engine/fonts.wasm"] },
+    { "about": "ZIP support for previews of embedded objects", "from": "{cache}/upstream/sdkjs/common/zlib/engine", "to": "sdkjs/common/zlib/engine", "files": ["zlib.js", "zlib.wasm", "zlib_ie.js"] },
+    { "about": "Cursors, for example for column resize. Grunt does not copy this file", "from": "{cache}/upstream/sdkjs/common/Images/cursors", "to": "sdkjs/common/Images/cursors", "files": ["svg.json"] },
+    { "about": "Word bundle", "from": "{cache}/sdk/word.editor.bundle.js", "to": "sdkjs/word/sdk-all-min.js" },
+    { "about": "Sheet bundle", "from": "{cache}/sdk/cell.editor.bundle.js", "to": "sdkjs/cell/sdk-all-min.js" },
+    { "about": "Slide bundle", "from": "{cache}/sdk/slide.editor.bundle.js", "to": "sdkjs/slide/sdk-all-min.js" },
+    { "about": "The editor asks for this file, but it is not needed", "text": "// stub\n", "to": "sdkjs/common/Charts/ChartStyles.js" },
+    { "about": "The editor asks for this file, but we use no service worker", "text": "// stub — wrapper does not use a service worker\n", "to": "document_editor_service_worker.js" },
+    { "about": "Main page, styles and icons", "from": "overlay", "to": "." }
+  ]
+}
