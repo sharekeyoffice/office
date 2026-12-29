@@ -58,7 +58,14 @@ describe('build steps guard [adr:office-build/0001]', () => {
   it('there is no second list of steps', () => {
     const scripts = readdirSync(path.join(REPO, 'build')).filter(file => /\.(sh|m?js)$/.test(file));
 
-    expect(scripts.sort()).toEqual(['check-upstream.mjs', 'run-bash.js']);
+    expect(scripts.sort()).toEqual(['check-upstream.mjs']);
+  });
+
+  it('needs no bash, so it works on Windows without Git Bash', () => {
+    const files = readdirSync(path.join(REPO, 'build'), { recursive: true });
+
+    expect(files.filter(file => file.endsWith('.sh'))).toEqual([]);
+    expect(read('Taskfile.yml')).not.toMatch(/\bbash\b/);
   });
 
   it('the proprietary Microsoft fonts are off by default', () => {

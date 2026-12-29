@@ -62,7 +62,7 @@ Download commands are preserved in `fonts/README.md`.
 ## 5. Build tooling
 
 - `esbuild` (MIT) — used by `build/steps/sdk.mjs`.
-- `@go-task/cli` (MIT) and `fflate` (MIT) — run the build and unpack x2t.
+- `@go-task/cli`, `execa` and `fflate` (MIT) — run the build and unpack x2t.
 - `grunt` + plugins (MIT) — web-apps build.
 
 ---

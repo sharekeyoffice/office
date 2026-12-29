@@ -34,13 +34,6 @@
       "skip": [
         "apps/{documenteditor,spreadsheeteditor,presentationeditor}/main/resources/help",
         "apps/{documenteditor,spreadsheeteditor,presentationeditor}/main/ie",
-        "apps/{documenteditor,spreadsheeteditor,presentationeditor}/mobile",
-        "apps/{documenteditor,spreadsheeteditor,presentationeditor}/embed",
-        "apps/{documenteditor,spreadsheeteditor,presentationeditor}/forms",
-        "apps/common/mobile",
-        "apps/pdfeditor",
-        "apps/visioeditor",
-        "apps/forms",
         "apps/**/*.js.map",
         "apps/**/*.css.map",
         "apps/{documenteditor,spreadsheeteditor,presentationeditor}/main/locale/*",

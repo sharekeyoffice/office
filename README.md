@@ -77,7 +77,7 @@ Deployment manifests are environment-specific and not included in this repo.
 ```
 .
 ├── Taskfile.yml               the build steps and their order
-├── src/                       our code that runs in the editor
+├── src/                       our code that runs in the browser, see src/README.md
 ├── page/                      the main page: edit.html, styles, icons
 ├── fonts/                     open fonts
 ├── patches/                   our changes to the OnlyOffice core, see patches/README.md
@@ -121,7 +121,7 @@ Settings go after `--`, for example `npm run build -- COMPRESS=off OUT=dist`:
 
 To add a file to the site, add it to [`build/site-layout.json`](build/site-layout.json).
 
-With `MS_FONTS=on`, the build needs `cabextract` (macOS: `brew install cabextract`). On Windows, the `upstream` and `web-apps` steps need Git Bash.
+With `MS_FONTS=on`, the build needs `cabextract` (macOS: `brew install cabextract`).
 
 ## Per-environment config
 

@@ -35,5 +35,3 @@ Do not write a patch by hand.
 5. Add a line to the table above and to [NOTICE](../NOTICE).
 
 `npx task upstream` deletes changes that are not saved as a patch.
-
-`web-apps-build/` is not a patch. It is an unused script that can make the grunt build smaller.

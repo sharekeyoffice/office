@@ -26,7 +26,7 @@ tasks:
   upstream:
     desc: Step 1. Download the pinned OnlyOffice source and apply our patches
     cmds:
-      - node build/run-bash.js steps/upstream.sh {{.CACHE}}/upstream
+      - node build/steps/upstream.mjs {{.CACHE}}/upstream
 
   sdk:
     desc: Step 2. Build the Word, Sheet and Slide bundles
@@ -40,7 +40,7 @@ tasks:
     preconditions:
       - { sh: 'test -d {{.CACHE}}/upstream/web-apps', msg: "The OnlyOffice source is missing. Run 'task upstream' first." }
     cmds:
-      - node build/run-bash.js steps/web-apps.sh {{.CACHE}}/upstream {{.CACHE}}/web-apps
+      - node build/steps/web-apps.mjs {{.CACHE}}/upstream {{.CACHE}}/web-apps
 
   x2t:
     desc: Step 4. Download the document converter (docx, xlsx, pptx)

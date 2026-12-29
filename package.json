@@ -2,6 +2,7 @@
   "name": "sharekey-office",
   "version": "0.1.0",
   "private": true,
+  "engines": { "node": ">=22" },
   "description": "Static-site deployment of the OnlyOffice v1 editor wrapper for office.hostname.com",
   "scripts": {
     "initialize": "task init",
@@ -18,6 +19,7 @@
   "devDependencies": {
     "@go-task/cli": "3.55.0",
     "esbuild": "0.24.2",
+    "execa": "10.2.1",
     "fflate": "0.8.2",
     "utif": "3.1.0",
     "vitest": "^4.1.8"

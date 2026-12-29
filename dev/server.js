@@ -25,7 +25,7 @@ const DIST = path.join(__dirname, "..", "public");
 
 if (!fs.existsSync(DIST)) {
   console.error(
-    "ERROR: dist/ does not exist. Run `bash build/build.sh` first.",
+    "ERROR: public/ does not exist. Run `npm run initialize` first.",
   );
   process.exit(1);
 }

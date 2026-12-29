@@ -6,7 +6,7 @@
 /test/chunk-diff.js
 
 # PROTOTYPE: fetched Microsoft Core Fonts — PROPRIETARY, never commit.
-# build/fetch-mscorefonts.sh downloads these at build time (Microsoft's
+# The old build downloaded these at build time (Microsoft's
 # installer); the extracted .ttf must stay out of git. See
 #
 /mscorefonts/
