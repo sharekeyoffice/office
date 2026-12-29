@@ -33,8 +33,7 @@ tasks:
     preconditions:
       - { sh: 'test -d {{.CACHE}}/upstream/sdkjs', msg: "The OnlyOffice source is missing. Run 'task upstream' first." }
     cmds:
-      # the site step compresses the files
-      - node wrapper/build/bundle.js --mode editor --skip-gzip --sdk-dir {{.CACHE}}/upstream/sdkjs --out-dir {{.CACHE}}/sdk
+      - node build/steps/sdk.mjs {{.CACHE}}/upstream/sdkjs {{.CACHE}}/sdk
 
   web-apps:
     desc: Step 3. Build the OnlyOffice user interface with grunt (slow)
@@ -80,13 +79,8 @@ tasks:
     desc: Check that OnlyOffice still has the code that our changes rely on. Run it after a version update
     preconditions:
       - { sh: 'test -d {{.CACHE}}/upstream/sdkjs', msg: "The OnlyOffice source is missing. Run 'task upstream' first." }
-    env:
-      SDKJS: '{{.CACHE}}/upstream/sdkjs'
-      WEB_APPS: '{{.CACHE}}/upstream/web-apps'
     cmds:
-      - node build/run-bash.js ../scripts/verify-stubs.sh
-      # our lists of SDK files must match the OnlyOffice ones
-      - node wrapper/build/gen-manifest.js --sdk-dir {{.CACHE}}/upstream/sdkjs
+      - node build/check-upstream.mjs build/upstream-checks.json {{.CACHE}}/upstream
 
   # ── Local work ─────────────────────────────────────────────────
 

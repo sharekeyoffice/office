@@ -1,0 +1,29 @@
+{
+  "about": "OnlyOffice code that our changes in editor-stubs.js rely on. `task check-upstream` looks for each text in its file. If the text is gone after a version update, our change may no longer work. The layer is the number of the section in editor-stubs.js.",
+  "checks": [
+    {"layer": "3", "file": "web-apps/apps/spreadsheeteditor/main/app/controller/Main.js", "find": "compareVersions", "why": "We turn off the version check, because there is no OnlyOffice server to compare with"},
+    {"layer": "4", "file": "sdkjs/common/docscoapi.js", "find": "CDocsCoApi.prototype.auth =", "why": "We replace the connection to the OnlyOffice server with a successful answer"},
+    {"layer": "5", "file": "web-apps/apps/documenteditor/main/app/controller/Main.js", "find": "loadBinary: function", "why": "We set the permissions before a Word document opens"},
+    {"layer": "5", "file": "web-apps/apps/spreadsheeteditor/main/app/controller/Main.js", "find": "loadBinary: function", "why": "We set the permissions before a Sheet document opens"},
+    {"layer": "5", "file": "web-apps/apps/presentationeditor/main/app/controller/Main.js", "find": "loadBinary: function", "why": "We set the permissions before a Slides document opens"},
+    {"layer": "5b", "file": "web-apps/apps/common/locale.js", "find": "getCurrentLanguage:", "why": "We tell the editor its language, or it stops before the permissions are set"},
+    {"layer": "5c", "file": "web-apps/apps/common/main/lib/component/Button.js", "find": "hint[0]", "why": "We prevent a crash on a button without a tooltip"},
+    {"layer": "5d", "file": "web-apps/apps/common/main/lib/component/MenuItem.js", "find": ".last()[0].textContent", "why": "We prevent a crash on a menu item without text"},
+    {"layer": "5e", "file": "web-apps/apps/spreadsheeteditor/main/app/controller/Main.js", "find": "appOptions.spreadsheet.info", "why": "We give Sheets the document information that it reads at the start"},
+    {"layer": "6", "file": "sdkjs/common/libfont/map.js", "find": "GetFontFileWeb", "why": "We choose which font file the editor uses"},
+    {"layer": "6b", "file": "sdkjs/common/libfont/textshaper.js", "find": "FontId.m_pFaceInfo.family_name", "why": "We prevent a crash in Slides when a font is not loaded yet (text)"},
+    {"layer": "6c", "file": "sdkjs/common/libfont/textmeasurer.js", "find": "Temp.fAdvanceX", "why": "We prevent a crash in Slides when a font is not loaded yet (list markers)"},
+    {"layer": "6d", "file": "sdkjs/word/Editor/Run.js", "find": "sString.getUnicodeIterator", "why": "We prevent a crash in Slides when a placeholder has no text"},
+    {"layer": "7", "file": "sdkjs/word/api.js", "find": "[\"asc_nativeGetFile\"] =", "why": "We read the Word document from the editor to save it"},
+    {"layer": "7", "file": "sdkjs/cell/api.js", "find": "[\"asc_nativeGetFile\"] =", "why": "We read the Sheet document from the editor to save it"},
+    {"layer": "7", "file": "sdkjs/slide/api.js", "find": "[\"asc_nativeGetFile\"] =", "why": "We read the Slides document from the editor to save it"},
+    {"layer": "8", "file": "sdkjs/common/editorscommon.js", "find": "function UploadImageFiles", "why": "We insert images without an upload to the OnlyOffice server"},
+    {"layer": "8", "file": "sdkjs/common/editorscommon.js", "find": "indexOf('data:image')", "why": "Inserted images stay inside the document as data"},
+    {"layer": "9", "file": "web-apps/apps/spreadsheeteditor/main/app/controller/Main.js", "find": "styles_loaded", "why": "The right-click menu in Sheets is created after this flag is set"},
+    {"layer": "9", "file": "sdkjs/cell/api.js", "find": "_sendWorkbookStyles", "why": "We start the event that sets this flag"},
+    {"layer": "10", "file": "web-apps/apps/spreadsheeteditor/main/app/controller/DocumentHolderExt.js", "find": "asc_onSetAFDialog", "why": "We connect the filter dialog in Sheets when a viewer starts to edit"},
+    {"layer": "10", "file": "sdkjs/cell/api.js", "find": "asc_checkNeedCallback", "why": "We use it so that the dialog is connected only once"},
+    {"layer": "11", "file": "web-apps/apps/common/main/lib/component/ComboBoxFonts.js", "find": "updateVisibleFontsTiles", "why": "We show the font list without the picture that the OnlyOffice server creates"},
+    {"layer": "11", "file": "web-apps/apps/common/main/lib/component/ComboBoxFonts.js", "find": "createImageData", "why": "Without this change the font list runs out of memory and shows an error"}
+  ]
+}

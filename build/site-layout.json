@@ -52,9 +52,9 @@
     { "about": "fonts.wasm: the font engine (FreeType and HarfBuzz). It gives the editor the shapes and sizes of letters. From OnlyOffice sdkjs", "from": "{cache}/upstream/sdkjs/common/libfont/engine", "to": "sdkjs/common/libfont/engine", "files": ["fonts.js", "fonts.wasm"] },
     { "about": "zlib.wasm: reads and writes ZIP archives, for previews of embedded objects. From OnlyOffice sdkjs", "from": "{cache}/upstream/sdkjs/common/zlib/engine", "to": "sdkjs/common/zlib/engine", "files": ["zlib.js", "zlib.wasm", "zlib_ie.js"] },
     { "about": "Cursors, for example for column resize. Grunt does not copy this file", "from": "{cache}/upstream/sdkjs/common/Images/cursors", "to": "sdkjs/common/Images/cursors", "files": ["svg.json"] },
-    { "about": "Word bundle", "from": "{cache}/sdk/word.editor.bundle.js", "to": "sdkjs/word/sdk-all-min.js" },
-    { "about": "Sheet bundle", "from": "{cache}/sdk/cell.editor.bundle.js", "to": "sdkjs/cell/sdk-all-min.js" },
-    { "about": "Slide bundle", "from": "{cache}/sdk/slide.editor.bundle.js", "to": "sdkjs/slide/sdk-all-min.js" },
+    { "about": "Word bundle", "from": "{cache}/sdk/word.js", "to": "sdkjs/word/sdk-all-min.js" },
+    { "about": "Sheet bundle", "from": "{cache}/sdk/cell.js", "to": "sdkjs/cell/sdk-all-min.js" },
+    { "about": "Slide bundle", "from": "{cache}/sdk/slide.js", "to": "sdkjs/slide/sdk-all-min.js" },
     { "about": "The editor asks for this file, but it is not needed", "text": "// stub\n", "to": "sdkjs/common/Charts/ChartStyles.js" },
     { "about": "The editor asks for this file, but we use no service worker", "text": "// stub — wrapper does not use a service worker\n", "to": "document_editor_service_worker.js" },
     { "about": "Main page, styles and icons", "from": "overlay", "to": "." }
