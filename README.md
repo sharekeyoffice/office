@@ -118,6 +118,7 @@ Settings go after `--`, for example `npm run build -- COMPRESS=off OUT=dist`:
 - `MS_FONTS=on`: download the Microsoft fonts (Arial, Times New Roman, Courier New) and use them.
   They are proprietary, so check that you may use them. By default the editor uses the open fonts.
 - `COMPRESS=off`: do not create `.gz` files.
+- `VERSION`: the name of the release in `version.json`. The default is `local`.
 
 To add a file to the site, add it to [`build/site-layout.json`](build/site-layout.json).
 

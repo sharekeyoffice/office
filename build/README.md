@@ -42,6 +42,7 @@ output folder.
 | `editor-pages.mjs` | Adds our styles and scripts to the HTML page of each OnlyOffice editor, so that they run before OnlyOffice. |
 | `settings.mjs` | Writes the allowed addresses of the main app, and turns the Microsoft fonts on if they are in the site. |
 | `version-assets.js` | Adds a version to the addresses of large files. Browsers can then keep them in the cache for a long time and still get new files after a release. |
+| `version-file.mjs` | Writes `version.json` with the version name, the commits and the build time. Open `/version.json` on a server to see which build it runs. |
 | `compress.mjs` | Creates `.gz` files for nginx. It does not run for the local site. |
 
 ## Lists

@@ -10,7 +10,7 @@ vars:
 
 tasks:
   build:
-    desc: Build the whole site. OUT=dist CUSTOM=<folder> MS_FONTS=off|on COMPRESS=on|off
+    desc: Build the whole site. OUT=dist CUSTOM=<folder> MS_FONTS=off|on COMPRESS=on|off VERSION=<name>
     cmds:
       - task: upstream
       - task: sdk
@@ -19,7 +19,7 @@ tasks:
       - task: fonts
         vars: { MS_FONTS: '{{.MS_FONTS}}' }
       - task: site
-        vars: { OUT: '{{.OUT}}', CUSTOM: '{{.CUSTOM}}', COMPRESS: '{{.COMPRESS}}', ORIGIN: '{{.ORIGIN}}' }
+        vars: { OUT: '{{.OUT}}', CUSTOM: '{{.CUSTOM}}', COMPRESS: '{{.COMPRESS}}', ORIGIN: '{{.ORIGIN}}', VERSION: '{{.VERSION}}' }
 
   # ── Steps ──────────────────────────────────────────────────────
 
@@ -70,6 +70,7 @@ tasks:
       - node build/site/editor-pages.mjs "{{.OUT}}"
       - node build/site/settings.mjs "{{.OUT}}" "{{.ORIGIN}}"
       - node build/site/version-assets.js "{{.OUT}}"
+      - node build/site/version-file.mjs "{{.OUT}}" "{{.VERSION}}" "{{.CUSTOM}}"
       - '{{if eq .COMPRESS "on"}}node build/site/compress.mjs "{{.OUT}}"{{end}}'
 
   # ── Checks ─────────────────────────────────────────────────────
