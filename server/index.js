@@ -119,6 +119,7 @@ http
     let p = decodeURIComponent(u.pathname || "/");
 
     if (p === "/") p = "/edit.html";
+    if (p === "/worker" || p === "/worker/") p = "/worker/index.html";
 
     const requestedPath = p;
     p = p.replace(/^\/editor-assets\/[a-f0-9]{16}\/((sdkjs|web-apps|fonts|x2t)\/.*|document_editor_service_worker\.js)$/, "/$1");

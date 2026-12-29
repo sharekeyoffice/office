@@ -24,13 +24,17 @@ const REPO    = path.resolve(__dirname, '..');
 const OVERLAY = path.join(REPO, 'overlay');
 const V1      = path.join(REPO, 'wrapper', 'v1');
 const PUBLIC  = path.join(REPO, 'public');
+const WORKER  = path.resolve(REPO, '..', 'worker');
+const WORKER_BUILD = path.join(WORKER, 'build.mjs');
+const HAS_WORKER = fs.existsSync(WORKER_BUILD);
+const SYNC_DELAY_MS = 150;
 const ORIGIN  = process.env.ALLOWED_HOST_ORIGIN || 'http://localhost:3000';
 
 // wrapper glue copied to the public/ root (NOT edit.html — overlay's wins;
 // NOT bundle/fonts/x2t/sdk-runtime — those are heavy + built by initialize).
 const GLUE = [
   'editor-stubs.js', 'wrapper-boot.js', 'wrapper-customization.js',
-  'wrapper-mount.js', 'wrapper-postmessage.js', 'wrapper-heartbeat.js',
+  'wrapper-mount.js', 'wrapper-editor-recovery.js', 'wrapper-postmessage.js', 'wrapper-heartbeat.js',
   'wrapper-modal-manager.js', 'x2t-bridge.js', 'edit-host-demo.html',
   'wrapper-repeat-last-action.js', 'ooxml-preview.js', 'printing.js',
   'sheet-view-filters.js',
@@ -80,6 +84,11 @@ if (!fs.existsSync(path.join(PUBLIC, 'web-apps'))) {
   process.exit(1);
 }
 
+function buildWorker() {
+  cp.execFileSync(process.execPath, [WORKER_BUILD, PUBLIC], { stdio: 'inherit' });
+}
+
+if (HAS_WORKER) buildWorker();
 sync();
 
 if (process.argv.includes('--watch')) {
@@ -91,9 +100,18 @@ if (process.argv.includes('--watch')) {
   process.on('exit', () => server.kill());
 
   let timer = null;
-  const onChange = () => { clearTimeout(timer); timer = setTimeout(sync, 150); };
+  const onChange = () => { clearTimeout(timer); timer = setTimeout(sync, SYNC_DELAY_MS); };
   fs.watch(OVERLAY, { recursive: true }, onChange);   // edit.html, css, icons/
   fs.watch(V1,      { recursive: false }, onChange);  // top-level glue only (skips fonts/x2t/bundle subdirs)
 
-  console.log('[assemble] watching overlay/ + wrapper/v1/ glue — edit, then hard-reload the editor tab. Ctrl-C to stop.');
+  if (HAS_WORKER) {
+    let workerTimer;
+    fs.watch(WORKER, { recursive: true }, () => {
+      clearTimeout(workerTimer);
+      workerTimer = setTimeout(buildWorker, SYNC_DELAY_MS);
+    });
+  }
+
+  const workerLabel = HAS_WORKER ? ' + worker/' : '';
+  console.log(`[assemble] watching overlay/ + wrapper/v1/ glue${workerLabel} — edit, then hard-reload the editor tab. Ctrl-C to stop.`);
 }
