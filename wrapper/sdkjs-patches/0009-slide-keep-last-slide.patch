@@ -67,7 +67,7 @@ diff --git a/slide/Editor/Format/Presentation.js b/slide/Editor/Format/Presentat
  	}
  	const arrSlides = [];
  	for (let i = 0; i < aSelectedArray.length; i++) {
-@@ -7220,8 +7230,8 @@
+@@ -7220,5 +7230,5 @@
 -	var bCanUndo = this.History.Can_Undo();
 -	if (true !== bCanUndo && this.Api && this.CollaborativeEditing && true === this.CollaborativeEditing.Is_Fast() && true !== this.CollaborativeEditing.Is_SingleUser())
 +	var bCanUndo = this.CanUndo();
