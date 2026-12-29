@@ -67,8 +67,7 @@ tasks:
     cmds:
       - node build/site/copy.mjs build/site-layout.json {{.CACHE}} "{{.OUT}}" "{{.CUSTOM}}"
       - node build/site/image-rasterizer.js "{{.OUT}}"
-      - node build/site/boot-scripts.mjs "{{.OUT}}"
-      - node build/site/editor-layout.js "{{.OUT}}"
+      - node build/site/editor-pages.mjs "{{.OUT}}"
       - node build/site/settings.mjs "{{.OUT}}" "{{.ORIGIN}}"
       - node build/site/version-assets.js "{{.OUT}}"
       - '{{if eq .COMPRESS "on"}}node build/site/compress.mjs "{{.OUT}}"{{end}}'

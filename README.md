@@ -82,7 +82,7 @@ Deployment manifests are environment-specific and not included in this repo.
 ├── fonts/                     open fonts
 ├── patches/                   our changes to the OnlyOffice core, see patches/README.md
 ├── upstream-pins/             the packages we take from OnlyOffice and CryptPad, and their versions
-├── build/
+├── build/                     the build scripts, see build/README.md
 │   ├── site-layout.json       what goes into the site and where it comes from
 │   ├── fonts.json             the Microsoft fonts to download
 │   ├── upstream-checks.json   OnlyOffice code that our changes rely on

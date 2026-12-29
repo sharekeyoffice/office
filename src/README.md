@@ -28,6 +28,7 @@ main app  ──postMessage──  page (edit.html)  ──direct calls──  e
 |---|---|---|
 | `editor-stubs.js` | Editor | Does what the OnlyOffice server normally does, because we have no server. It sets the permissions, gives the document to save, inserts images and chooses fonts. It also prevents several crashes. The sections are called layers, and [`build/upstream-checks.json`](../build/upstream-checks.json) lists the OnlyOffice code that each layer relies on. |
 | `wrapper-boot.js` | Editor | Allows our logo and interface settings. OnlyOffice ignores them without a license. |
+| `editor-layout.js` | Editor | Prepares the look of the editor before OnlyOffice starts. It hides what a viewer may not use and keeps the loading screen until the document is ready. The build puts this code inside the editor pages, so it is not a separate file in the site. |
 | `AllFonts.js` | Editor | The list of the fonts that we ship. It is also part of the Word, Sheet and Slide bundles. Change it together with [`fonts/`](../fonts/). |
 
 A change that cannot be made from outside is a patch. See [`patches/README.md`](../patches/README.md).
@@ -53,5 +54,5 @@ A change that cannot be made from outside is a patch. See [`patches/README.md`](
 
 1. Add the file to `build/site-layout.json`, or it will not get into the site.
 2. Load it. A file for the page goes into the list in `page/edit.html`. A file for the editor goes
-   into `build/site/boot-scripts.mjs`.
+   into `build/site/editor-pages.mjs`.
 3. Add it to the table above.

@@ -1,12 +1,9 @@
-'use strict';
-
-const fs = require('node:fs');
-const path = require('node:path');
-
-const MARKER = '<!-- editor-layout-bootstrap -->';
-const EDITORS = ['documenteditor', 'spreadsheeteditor', 'presentationeditor'];
-
-function initializeEditorLayout() {
+// Prepares the look of the editor before OnlyOffice starts: it hides what a viewer may not
+// use and keeps the loading screen until the document is ready.
+//
+// The build puts this code into the <head> of each editor page (build/site/editor-pages.mjs).
+// It runs there before the page is drawn, without waiting for one more file.
+(function () {
   'use strict';
 
   let loadingScreen = null;
@@ -88,44 +85,4 @@ function initializeEditorLayout() {
   window.setEditorLayoutRole = setEditorLayoutRole;
   document.addEventListener('DOMContentLoaded', applyHostEditorLayoutRole, { once: true });
   applyHostEditorLayoutRole();
-}
-
-function injectEditorLayout(siteRoot) {
-  for (const editor of EDITORS) {
-    const file = path.join(siteRoot, 'web-apps', 'apps', editor, 'main', 'index.html');
-
-    if (!fs.existsSync(file)) {
-      continue;
-    }
-
-    const html = fs.readFileSync(file, 'utf8');
-
-    if (!html.includes('</head>')) {
-      throw new Error('Missing </head> in ' + file);
-    }
-
-    const newline = html.includes('\r\n') ? '\r\n' : '\n';
-    const bootstrap = [
-      MARKER,
-      '    <link id="sk-editor-ui-styles" rel="stylesheet" href="/editor-ui.css">',
-      '    <script>(' + initializeEditorLayout.toString().replace(/\r?\n/g, newline) + ')();</script>'
-    ].join(newline);
-    const updated = html.includes(MARKER)
-      ? html.replace(/<!-- editor-layout-bootstrap -->[\s\S]*?<\/script>/, () => bootstrap)
-      : html.replace('</head>', () => '    ' + bootstrap + newline + '</head>');
-
-    if (updated !== html) {
-      fs.writeFileSync(file, updated);
-    }
-  }
-}
-
-module.exports = injectEditorLayout;
-
-if (require.main === module) {
-  if (!process.argv[2]) {
-    throw new Error('Usage: node editor-layout.js <site-root>');
-  }
-
-  injectEditorLayout(process.argv[2]);
-}
+})();
