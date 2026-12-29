@@ -1,0 +1,131 @@
+diff --git a/common/libfont/engine.js b/common/libfont/engine.js
+--- a/common/libfont/engine.js
++++ b/common/libfont/engine.js
+@@ -591,5 +591,5 @@
+ 			{
+ 				CODEPOINTS_CALCULATOR.calculate(isRtl ? prevCluster : cluster);
+-				textShaper.FlushGrapheme(AscFonts.GetGrapheme(CODEPOINTS_CALCULATOR), nWidth, CODEPOINTS_CALCULATOR.getCount(), isLigature);
++				AscFonts.FlushGrapheme({ textShaper, codePoints: CODEPOINTS_CALCULATOR, width: nWidth, isLigature });
+ 				nWidth = 0;
+ 			}
+@@ -607,5 +607,5 @@
+ 		
+ 		CODEPOINTS_CALCULATOR.calculate(isRtl ? 0 : CLUSTER_MAX);
+-		textShaper.FlushGrapheme(AscFonts.GetGrapheme(CODEPOINTS_CALCULATOR), nWidth, CODEPOINTS_CALCULATOR.getCount(), isLigature);
++		AscFonts.FlushGrapheme({ textShaper, codePoints: CODEPOINTS_CALCULATOR, width: nWidth, isLigature });
+ 		
+ 		retObj["free"]();
+diff --git a/common/libfont/grapheme.js b/common/libfont/grapheme.js
+--- a/common/libfont/grapheme.js
++++ b/common/libfont/grapheme.js
+@@ -64,4 +64,41 @@
+ 		GRAPHEME_BUFFER[2] += 1;
+ 	}
++	const SYSTEM_EMOJI_FONT = '64px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
++	const EMOJI_ADVANCE = FONTSIZE * 64; // One em in HarfBuzz 26.6 units
++	const EMOJI_PRESENTATION = /^\p{Emoji_Presentation}|^\p{Emoji}[\uFE0F\u20E3\p{Emoji_Modifier}]/u;
++	const TEXT_VARIATION_SELECTOR = "\uFE0E";
++	const TEXT_SYMBOL_FONT = '64px system-ui, sans-serif';
++	const FIRST_EMOJI_PRESENTATION = 0x231A;
++
++	function drawSystemEmoji(graphics, text, { x, y, size })
++	{
++		// Word and Slides use CGraphics, cells use DrawingContext
++		const context = graphics.m_oContext || graphics.ctx;
++		const transform = graphics.m_oFullTransform || graphics._mft;
++
++		if (!context || !transform || !context.fillText)
++			return false;
++
++		if (graphics.m_bIsBreak)
++			return true;
++
++		context.save();
++		if (graphics.textAlpha !== undefined)
++			context.globalAlpha *= graphics.textAlpha;
++
++		context.setTransform(transform.sx, transform.shy, transform.shx, transform.sy, transform.tx, transform.ty);
++		context.translate(x, y);
++		context.font = text.includes(TEXT_VARIATION_SELECTOR) ? TEXT_SYMBOL_FONT : SYSTEM_EMOJI_FONT;
++		context.textBaseline = "alphabetic";
++		context.textAlign = "left";
++
++		// Fit the system glyph to the same advance at any zoom level
++		const scale = size / context.measureText(text).width;
++		context.scale(scale, scale);
++		context.fillText(text, 0, 0);
++		context.restore();
++
++		return true;
++	}
+ 	function DrawGrapheme(nGraphemeId, oContext, nX, nY, nFontSize, coeff)
+ 	{
+@@ -72,4 +109,11 @@
+ 		if (undefined === coeff)
+ 			coeff = 1;
++
++		if (oGrapheme.emoji)
++		{
++			const size = GetGraphemeWidth(nGraphemeId) * nFontSize * coeff;
++			if (drawSystemEmoji(oContext, oGrapheme.emoji, { x: nX, y: nY, size }))
++				return;
++		}
+ 
+ 		let nFontId = oGrapheme[0] >> 8;
+@@ -163,4 +207,31 @@
+ 		return GRAPHEME_INDEX;
+ 	}
++	function getEmojiText(codePoints)
++	{
++		const count = codePoints ? codePoints.getCount() : 0;
++		if (!count)
++			return "";
++
++		const first = codePoints.get(0);
++		if (count === 1 && first < FIRST_EMOJI_PRESENTATION)
++			return "";
++
++		let text = String.fromCodePoint(first);
++		for (let i = 1; i < count; ++i)
++			text += String.fromCodePoint(codePoints.get(i));
++
++		if (text.includes(TEXT_VARIATION_SELECTOR))
++			return !GRAPHEME_BUFFER[3] && /^\p{Emoji}/u.test(text) ? text : "";
++
++		return EMOJI_PRESENTATION.test(text) ? text : "";
++	}
++	function FlushGrapheme({ textShaper, codePoints, width, isLigature })
++	{
++		const index = GetGrapheme(codePoints);
++		if (GRAPHEMES[index].emoji)
++			width = GetGraphemeWidth(index);
++
++		textShaper.FlushGrapheme(index, width, codePoints.getCount(), isLigature);
++	}
+ 	function GetGrapheme(codePoints)
+ 	{
+@@ -170,4 +241,18 @@
+ 
+ 		let result = GRAPHEMES_CACHE[nFontId];
++
++		// Different emoji can share a missing glyph ID, so cache the full sequence
++		const emoji = getEmojiText(codePoints);
++		if (emoji)
++		{
++			if (result[emoji])
++				return result[emoji];
++
++			GRAPHEME_BUFFER[1] = EMOJI_ADVANCE;
++			const index = GetGraphemeIndex(codePoints);
++			GRAPHEMES[index].emoji = emoji;
++			result[emoji] = index;
++			return index;
++		}
+ 
+ 		let nPos = 3;
+@@ -296,4 +381,5 @@
+ 	window['AscFonts'].CompareGraphemes      = CompareGraphemes;
+ 	window['AscFonts'].AddGlyphToGrapheme    = AddGlyphToGrapheme;
++	window['AscFonts'].FlushGrapheme         = FlushGrapheme;
+ 	window['AscFonts'].GetGrapheme           = GetGrapheme;
+ 	window['AscFonts'].GetGraphemeWidth      = GetGraphemeWidth;
