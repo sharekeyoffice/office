@@ -77,9 +77,8 @@
     // its `load` postMessage.
     var hasOpener = !!(window.opener && window.opener !== window);
     var hasParent = !!(window.parent && window.parent !== window);
-    const isFirefox = navigator.userAgent.includes('Firefox/');
     // A reloaded bridge editor must await its real document, never a demo fixture
-    const isStandalone = !hasOpener && !hasParent && !window.SK_DESKTOP_TRANSPORT && !window.officeEditorContext;
+    var isStandalone = !hasOpener && !hasParent && !window.SK_DESKTOP_TRANSPORT && !window.officeEditorContext;
     // Pick the fixture matching the editor type so the standalone smoke test
     // exercises the cascade for the right document family.
     var fixtureExt = type === 'cell' ? 'xlsx' : (type === 'slide' ? 'pptx' : 'docx');
@@ -105,7 +104,6 @@
     var isPrintReady = false;
     var printDocumentVersion = 0;
     var headerMainAppBtn = null;   // "Main App" button in the header-right area
-    let mainAppWindow = window.opener;
     var editorLayoutState = null;
     var headerEditingLabel = null; // our "<who> is editing the document…" label,
                                    // injected into the tab row right of the Edit button
@@ -2093,30 +2091,45 @@
       pm.requestManualSave();
     }
 
+    let reopenedMainAppWindow;
+
+    function focusMainAppWindow() {
+      // Tab focus MUST run synchronously inside the click turn — browsers do
+      // not grant cross-tab focus from async postMessage handlers (so the
+      // host calling window.focus() on `focus-request` is a no-op).
+      // window.open('', name) is the reliable primitive when the host tab was
+      // given window.name before opening the editor (PROTOCOL.md).
+      //
+      // Never read cross-origin opener properties (name, closed, location …)
+      // — the editor (office.origin) and host (app.origin) are different
+      // origins; use the agreed window name directly.
+      var MAIN_APP_WINDOW_NAME = 'main-app';
+
+        if (!window.opener || window.opener.closed) {
+            if (reopenedMainAppWindow && !reopenedMainAppWindow.closed) {
+                reopenedMainAppWindow.focus();
+            } else if (!window.recoveredOfficeTransport) {
+                const appOrigin = window.officeEditorContext?.appOrigin ?? window.HOST_ORIGIN;
+                reopenedMainAppWindow = window.open(appOrigin, '_blank');
+            }
+
+            return;
+        }
+
+      try {
+        var target = window.open('', MAIN_APP_WINDOW_NAME);
+
+        if (target && target !== window) {
+          log('Main App → window.open("", "' + MAIN_APP_WINDOW_NAME + '")');
+        }
+      } catch (e) {
+        log('Main App window.open failed: ' + e.message);
+      }
+    }
+
     function skGoToMainApp() {
-      // Chromium can switch back by name, but Firefox may open a blank tab instead
-      const canFocusOpenerByName = !isFirefox && window.opener && !window.opener.closed;
-
-      if (canFocusOpenerByName) {
-        window.open('', 'main-app');
-
-        return;
-      }
-
-      if (mainAppWindow && !mainAppWindow.closed) {
-        mainAppWindow.focus();
-
-        return;
-      }
-
-      // The app is already connected in another tab, so do not open a duplicate
-      if (window.recoveredOfficeTransport) {
-        return;
-      }
-
-      const appOrigin = window.officeEditorContext?.appOrigin ?? window.HOST_ORIGIN;
-
-      mainAppWindow = window.open(appOrigin, '_blank');
+      log('user clicked Main App');
+      focusMainAppWindow();
     }
 
     window.skGoToMainApp = skGoToMainApp;
@@ -2496,7 +2509,8 @@
               return;
           }
 
-        // Keep the original click active when calling the editor from its iframe
+        // Click lands in the OnlyOffice iframe — call the editor root
+        // (edit.html) synchronously so user activation reaches window.open().
         var topWin = doc.defaultView && doc.defaultView.top;
 
         if (topWin && typeof topWin.skGoToMainApp === 'function') {
@@ -2543,6 +2557,7 @@
           // until then.
 
           var isIPad = document.documentElement.hasAttribute('data-sk-ipad');
+          var isFirefox = navigator.userAgent.indexOf('Firefox/') !== -1;
           var shouldMountMainAppButton = !isIPad && !isFirefox && (window.SK_DESKTOP_TRANSPORT || hasOpener);
           var undoButton = doc.getElementById('slot-btn-dt-undo');
           var redoButton = doc.getElementById('slot-btn-dt-redo');
@@ -3959,7 +3974,6 @@
 
         window.skSetPrintReady(true);
         bindPresentationSlideVisibilityMenu();
-
         // Phase 2 of the initial-mode setup — uniform across word/cell/slide.
         // By the time the SDK fires onDocumentReady, the editor's Main
         // controller has finished onDocumentContentReady — toolbar.setApi
@@ -4043,7 +4057,6 @@
         // modified flag flips (post-edit, post-undo-to-clean, post-save).
         var dirty = !!(e && e.data);
         log('onDocumentStateChange dirty=' + dirty);
-
         // Track so beforeunload can decide whether to warn.
         if (window.__editorDirty !== dirty) {
             window.__editorDirty = dirty;

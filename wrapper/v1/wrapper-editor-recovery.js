@@ -524,10 +524,7 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
         // A second reload before the document opens still needs the same session
         if (officeEditorContext.savedSession && window.isOfficeDocumentReady === true) {
             officeEditorContext.savedSession = null;
-
-            try {
-                sessionStorage.removeItem(sessionStorageKey);
-            } catch (_) {}
+            sessionStorage.removeItem(sessionStorageKey);
         }
 
         const hasPendingDocumentChanged = !!recoverySession &&

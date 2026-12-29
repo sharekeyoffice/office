@@ -483,11 +483,14 @@
 
         return;
       case 'set-mode':
+        // Mode change is authoritative — only the trusted main app
+        // (origin-pinned above) can demand a view↔edit switch. Dispatched
+        // to wrapper-mount.js's handleSetMode, which updates restrictions
+        // on the current editor instance
         if (d.mode === 'edit' && d.lockHostId) {
           this.lockHostId = d.lockHostId;
         }
 
-        // The host changes restrictions on the existing editor
         if (typeof window.handleSetMode === 'function') {
           window.handleSetMode(d.mode, d.lockHolder);
         } else {
@@ -553,7 +556,12 @@
   WrapperPostMessage.prototype.installListener = function () {
     var self = this;
     // Store the handler as an instance property so destroy() can remove it.
+    // Without this, a stale pm still receives `load` and races the new
+    // instance, with the dead listener trying to call openDocument on
+    // a destroyed editor
     this._messageHandler = function (ev) {
+      // Defensive: if this instance was destroyed but the listener is still
+      // somehow attached (e.g. during a race window), bail.
       // After recovery, only accept commands from the active bridge session
       if (self._destroyed || window.isOfficeHostManagedByBridge) {
         return;
@@ -616,7 +624,8 @@
     window.postMessage({ __skRequestPort: true }, '*');
   };
 
-  // Detach the message listener and cancel any scheduled autosave
+  // Tear down: remove the message listener and clear pending state
+  // so the old pm doesn't race the new one for inbound `load`
   WrapperPostMessage.prototype.destroy = function () {
     if (this._destroyed) {
       return;
@@ -629,11 +638,14 @@
       this._messageHandler = null;
     }
 
+    // Cancel any pending autosave debounce
     if (this.autosaveTimer) {
       clearTimeout(this.autosaveTimer);
       this.autosaveTimer = null;
     }
 
+    // pendingSaveId / lastFullBytes intentionally left as-is; they'll be GC'd
+    // with the rest of the instance when wrapper-mount.js drops its reference.
     log('destroyed');
   };
 
@@ -1484,8 +1496,12 @@
     this.captureAndSend(saveId, null);
   };
 
-  // Explicit user-initiated save (diskette click or exit from Edit Mode)
-  // Unlike autosave, this also captures an active cell before its dirty event
+  // Explicit user-initiated save (diskette click). Runs the same capture →
+  // x2t → `saved` path as autosave; captureAndSend flips the state to
+  // 'saving' (disabling the button) and the eventual save-ack drives it to
+  // 'saved'/'error'. Skipped if a save is already in flight. Forces a save
+  // even when not dirty so the click always gives feedback.
+  // Also used when leaving Edit Mode to capture an active cell before its dirty event
   WrapperPostMessage.prototype.requestManualSave = function () {
     if (this.pendingSaveId !== null) {
       log('requestManualSave skipped — save already in flight (saveId=' + this.pendingSaveId + ')');

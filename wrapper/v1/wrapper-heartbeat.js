@@ -417,6 +417,7 @@
     if (isHeartbeatLost && recoveredTransport?.onHeartbeatTimeout) {
       hideReconnecting();
       recoveredTransport.onHeartbeatTimeout();
+
       return;
     }
 
