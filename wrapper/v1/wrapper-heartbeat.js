@@ -29,6 +29,7 @@
   var reconnectingModal = document.getElementById("reconnecting-modal");
 
   var cannotReconnectCloseBtn = document.getElementById("crm-close-btn");
+  const cannotReconnectOpenBtn = document.getElementById("crm-open-btn");
   var reconnectingCloseBtn = document.getElementById("rm-close-btn");
 
   if (!reconnectingModal || !cannotReconnectModal) {
@@ -140,7 +141,7 @@
     // still clickable) instead of leaving it looking idle/greyed. The save-ack
     // watchdog in wrapper-postmessage.js does the same for an in-flight save;
     // this also covers a doc that's merely dirty with no save attempted.
-    isSavingFailed = window.__editorDirty && typeof window.skSetSaveState === "function";
+    isSavingFailed = !!window.__editorDirty && typeof window.skSetSaveState === "function";
     isCannotReconnectModalShown = true;
 
     var warning = cannotReconnectModal.querySelector("div.cm-footnote");
@@ -153,9 +154,11 @@
       warning.style.color = "#2FA0AF";
     }
 
+    var descriptions = cannotReconnectModal.querySelectorAll('div.cm-description');
+
     if (window.SK_DESKTOP_TRANSPORT) {
       var title = cannotReconnectModal.querySelector('div.cm-title');
-      var descriptions = cannotReconnectModal.querySelectorAll('div.cm-description');
+      var footer = cannotReconnectModal.querySelector('div.cm-footer');
 
       if (title) {
         title.innerText = 'Could Not Reconnect to Sharekey Main App';
@@ -172,8 +175,25 @@
       if (cannotReconnectCloseBtn) {
         cannotReconnectCloseBtn.innerText = 'Close Document';
       }
+
+      if (cannotReconnectOpenBtn) {
+        cannotReconnectOpenBtn.style.display = 'none';
+      }
+
+      if (footer) {
+        footer.style.justifyContent = 'flex-end';
+      }
+    } else {
+      if (descriptions[3]) {
+        descriptions[3].style.display = isSavingFailed ? 'block' : 'none';
+      }
+
+      if (cannotReconnectOpenBtn) {
+        cannotReconnectOpenBtn.onclick = window.skGoToMainApp;
+      }
     }
 
+    cannotReconnectCloseBtn?.classList.toggle('cm-button--negative', isSavingFailed);
     window.modalManager.show('cannot-reconnect-modal');
 
     if (isSavingFailed) {
@@ -221,32 +241,19 @@
     // still clickable) instead of leaving it looking idle/greyed. The save-ack
     // watchdog in wrapper-postmessage.js does the same for an in-flight save;
     // this also covers a doc that's merely dirty with no save attempted.
-    isSavingFailed = window.__editorDirty && typeof window.skSetSaveState === "function";
+    isSavingFailed = !!window.__editorDirty && typeof window.skSetSaveState === "function";
     isReconnectingModalShow = true;
 
-    var warning = reconnectingModal.querySelector("#rm-warning");
+    const warning = reconnectingModal.querySelector('#rm-warning');
+    const closeTarget = window.SK_DESKTOP_TRANSPORT ? 'document' : 'tab';
 
-    if (isSavingFailed) {
-      warning.classList.remove('cm-footnote');
-      var closeTarget = window.SK_DESKTOP_TRANSPORT ? 'document' : 'tab';
-
-      warning.innerHTML =
-          '<span class="cm-footnote" style="color: #FF274B">' +
-          'The latest changes made in this document could NOT be saved ' +
-          'and will be lost if you close this ' + closeTarget + '.</span> ' +
-          'They will be saved if the connection is restored.';
-
-      if (reconnectingCloseBtn) {
-        reconnectingCloseBtn.classList.remove('cm-button--positive');
-        reconnectingCloseBtn.classList.add('cm-button--negative');
-      }
-    } else {
-      warning.classList.add('cm-footnote');
-      warning.innerHTML = 'All changes were successfully saved before the connection was interrupted.';
-
-      reconnectingCloseBtn.classList.remove('cm-button--negative');
-      reconnectingCloseBtn.classList.add('cm-button--positive');
-    }
+    reconnectingModal.querySelector('#rm-keep-open-target').textContent = closeTarget;
+    reconnectingModal.querySelector('#rm-save-after-reconnect').hidden = !isSavingFailed;
+    warning.textContent = isSavingFailed
+      ? `The latest changes made in this document could NOT be saved and will be lost if you close this ${closeTarget}.`
+      : 'All changes were successfully saved before the connection was interrupted.';
+    warning.style.color = isSavingFailed ? '#FF274B' : '';
+    reconnectingCloseBtn?.classList.toggle('cm-button--negative', isSavingFailed);
 
     if (window.SK_DESKTOP_TRANSPORT) {
       var title = reconnectingModal.querySelector('div.cm-title');
@@ -334,19 +341,17 @@
     evaluateConnectionState();
   });
 
-  if (window.SK_DESKTOP_TRANSPORT) {
-    window.addEventListener('host-ping', handlePing);
+  window.addEventListener('host-ping', function () {
+    if (window.SK_DESKTOP_TRANSPORT || window.recoveredOfficeTransport) {
+      handlePing();
+    }
+  });
 
+  if (window.SK_DESKTOP_TRANSPORT) {
     window.addEventListener('host-online-status', function (e) {
       handleOnlineStatus(e.detail && e.detail.isOnline === true);
     });
   }
-
-  window.addEventListener('host-ping', function () {
-    if (!window.SK_DESKTOP_TRANSPORT && window.recoveredOfficeTransport) {
-      handlePing();
-    }
-  });
 
   // Reject anything not from the baked-in allowed origin. This is the security
   // boundary: even if a malicious page opens this editor, its messages are
@@ -402,14 +407,14 @@
 
   function evaluateConnectionState() {
     var now = Date.now();
-    var isHeartbeatCheckAllowed = document.visibilityState === 'visible' &&
+    const isHeartbeatCheckAllowed = document.visibilityState === 'visible' &&
         now - becameVisibleAt >= SETTLE_MS &&
         lastPing !== 0;
-    var isHeartbeatLost = isHeartbeatCheckAllowed && now - lastPing > CONNECTION_LOST_TIMEOUT_MS;
-    var recoveredTransport = window.recoveredOfficeTransport;
+    const isHeartbeatLost = isHeartbeatCheckAllowed && now - lastPing > CONNECTION_LOST_TIMEOUT_MS;
+    const recoveredTransport = window.recoveredOfficeTransport;
 
     // Recovery can still be waiting for set-mode behind the main-tab-closed modal
-    if (isHeartbeatLost && recoveredTransport && recoveredTransport.onHeartbeatTimeout) {
+    if (isHeartbeatLost && recoveredTransport?.onHeartbeatTimeout) {
       hideReconnecting();
       recoveredTransport.onHeartbeatTimeout();
       return;

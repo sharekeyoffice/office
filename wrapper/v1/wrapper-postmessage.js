@@ -366,15 +366,13 @@
   };
 
   WrapperPostMessage.prototype.toHost = function (msg, transfer) {
-    var self = this;
-
-    function handleDeliveryError(error) {
+    const handleDeliveryError = error => {
       log('postToHost failed:', error.message);
 
       if (msg.type === 'saved') {
-        self.onSaveAck({ saveId: msg.saveId, ok: false, reason: error.message });
+        this.onSaveAck({ saveId: msg.saveId, ok: false, reason: error.message });
       }
-    }
+    };
 
     msg.v = POST_VERSION;
 
@@ -396,7 +394,7 @@
           throw new Error('Recovered host is disconnected');
         }
 
-        var saveDelivery = window.recoveredOfficeTransport.send(msg);
+        const saveDelivery = window.recoveredOfficeTransport.send(msg);
 
         if (saveDelivery) {
           saveDelivery.catch(handleDeliveryError);
@@ -1277,7 +1275,7 @@
 
   WrapperPostMessage.prototype.hideHostCloseModal = function () {
     window.modalManager.hide('main-app-closed-modal');
-    var iframe = this.findIframe();
+    const iframe = this.findIframe();
 
     if (iframe) {
       iframe.inert = false;
@@ -1287,14 +1285,15 @@
   WrapperPostMessage.prototype.showHostCloseModal = function () {
     var mainAppClosedModal = document.getElementById('main-app-closed-modal');
     var closeButton = document.getElementById('macm-close-btn');
+    var openMainAppButton = document.getElementById('macm-open-btn');
 
     if (!mainAppClosedModal) {
       return;
     }
 
-    var isSavingFailed = window.__editorDirty && typeof window.skSetSaveState === 'function';
+    const isSavingFailed = !!window.__editorDirty && typeof window.skSetSaveState === 'function';
 
-    var warning = mainAppClosedModal.querySelector('div.cm-footnote');
+    const warning = mainAppClosedModal.querySelector('div.cm-footnote');
 
     if (warning) {
       warning.innerText = isSavingFailed ?
@@ -1303,11 +1302,18 @@
       warning.style.color = isSavingFailed ? '#FF274B' : '';
     }
 
+    const descriptions = mainAppClosedModal.querySelectorAll('div.cm-description');
+    const lastDescription = descriptions[descriptions.length - 1];
+
+    if (lastDescription) {
+        lastDescription.style.display = isSavingFailed ? 'block' : 'none';
+    }
+
     if (isSavingFailed) {
       window.skSetSaveState('error');
     }
 
-    var iframe = this.findIframe();
+    const iframe = this.findIframe();
 
     if (iframe) {
       iframe.inert = true;
@@ -1316,10 +1322,15 @@
     window.modalManager.show('main-app-closed-modal');
 
     if (closeButton) {
+      closeButton.classList.toggle('cm-button--negative', isSavingFailed);
       closeButton.onclick = function () {
         window.__editorDirty = false;
         window.close();
       };
+    }
+
+    if (openMainAppButton) {
+      openMainAppButton.onclick = window.skGoToMainApp;
     }
   };
 

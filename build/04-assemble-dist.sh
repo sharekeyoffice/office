@@ -67,6 +67,11 @@ echo "→ applying overlay/* over $DIST"
 cp -R "$REPO/overlay"/. "$DIST/"
 node "$SCRIPT_DIR/inject-editor-layout.js" "$DIST"
 
+# The private wrapper supplies the shared worker alongside the editor submodule
+if [[ -f "$REPO/../worker/build.mjs" ]]; then
+  node "$REPO/../worker/build.mjs" "$DIST"
+fi
+
 # ── Substitute __ALLOWED_HOST_ORIGIN__ ─────────────────────────
 ALLOWED_HOST_ORIGIN="${ALLOWED_HOST_ORIGIN:-}"
 if [[ -z "$ALLOWED_HOST_ORIGIN" && -f "$REPO/config.json" ]]; then

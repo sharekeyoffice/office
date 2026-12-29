@@ -30,13 +30,15 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
     window.addEventListener(
         'pagehide',
         function () {
-            if (launchParams.isExternal || isStaleDocumentReloadRequested) {
+            if (isStaleDocumentReloadRequested) {
                 return;
             }
 
             const state = getEditorSnapshot();
 
-            if (!state.loaded || (!window.isOfficeHostManagedByBridge && state.hostConnected)) {
+            const isConnectedToOpener = !window.isOfficeHostManagedByBridge && state.hostConnected;
+
+            if (!state.loaded || isConnectedToOpener) {
                 return;
             }
 
@@ -54,7 +56,7 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
     function checkInitialHostSessionStatus() {
         const editorMessenger = window.officeEditorMessenger;
 
-        if (!editorMessenger || editorMessenger._destroyed || launchParams.isExternal) {
+        if (!editorMessenger || editorMessenger._destroyed) {
             return;
         }
 
@@ -68,7 +70,7 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
 
     function getEditorSnapshot() {
         const editorMessenger = window.officeEditorMessenger;
-        const isRecoveredHostConnected = !!(recoverySession && recoverySession.isHostAttached);
+        const isRecoveredHostConnected = !!recoverySession?.isHostAttached;
         const savedEditorSession = officeEditorContext.savedSession;
         let mode;
 
@@ -91,7 +93,6 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
             ownerId: launchParams.ownerId,
             editorType: launchParams.editorType,
             isExternal: launchParams.isExternal,
-            sessionId: launchParams.sessionId,
             loaded: window.isOfficeDocumentReady === true,
             dirty: window.__editorDirty === true,
             awaitingLoad: !!savedEditorSession &&
@@ -104,9 +105,7 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
             savePending: !editorMessenger || editorMessenger.pendingSaveId !== null,
             hostConnected: isRecoveredHostConnected || isInitialHostSessionConnected,
             mode,
-            lockHostId: (editorMessenger && editorMessenger.lockHostId) ||
-                (savedEditorSession && savedEditorSession.lockHostId) ||
-                null
+            lockHostId: editorMessenger?.lockHostId ?? savedEditorSession?.lockHostId ?? null
         };
     }
 
@@ -115,7 +114,7 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
             data.fileId === launchParams.fileId &&
             data.ownerId === launchParams.ownerId;
 
-        if (!isSameDocument || state.savePending || state.isExternal) {
+        if (!isSameDocument || state.savePending) {
             return false;
         }
 
@@ -126,35 +125,39 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
         return state.baseSeq !== null && data.baseSeq === state.baseSeq;
     }
 
-    function clearRecoverySession(reason) {
+    function clearRecoverySession() {
         if (!recoverySession) {
             return;
         }
 
-        const isHostAttached = recoverySession.isHostAttached;
-        let isSaveInterrupted = false;
+        const { isHostAttached } = recoverySession;
+
         recoverySession = null;
 
-        if (isHostAttached) {
-            editorModeToRestore = getEditorMode();
-            window.recoveredOfficeTransport = null;
-            const editorMessenger = window.officeEditorMessenger;
+        if (!isHostAttached) {
+            discovery.discover();
 
-            if (editorMessenger && !editorMessenger._destroyed) {
-                if (editorMessenger.pendingSaveId !== null) {
-                    isSaveInterrupted = true;
-                    editorMessenger.onSaveAck({
-                        saveId: editorMessenger.pendingSaveId,
-                        ok: false,
-                        reason: 'Save transport disconnected'
-                    });
-                }
-
-                editorMessenger.showHostCloseModal();
-            }
+            return;
         }
 
-        console.log('[office-bridge] recovery reservation released', reason);
+        editorModeToRestore = getEditorMode();
+        window.recoveredOfficeTransport = null;
+
+        const editorMessenger = window.officeEditorMessenger;
+        const hasActiveEditor = editorMessenger && !editorMessenger._destroyed;
+        const isSaveInterrupted = hasActiveEditor && editorMessenger.pendingSaveId !== null;
+
+        if (isSaveInterrupted) {
+            editorMessenger.onSaveAck({
+                saveId: editorMessenger.pendingSaveId,
+                ok: false,
+                reason: 'Save transport disconnected'
+            });
+        }
+
+        if (hasActiveEditor) {
+            editorMessenger.showHostCloseModal();
+        }
 
         // onSaveAck already notified the bridge when the save was interrupted
         if (!isSaveInterrupted) {
@@ -173,7 +176,7 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
                 leaseId: recoverySession.id
             });
         } finally {
-            clearRecoverySession('expired');
+            clearRecoverySession();
         }
     }
 
@@ -182,86 +185,69 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
     }
 
     function matchesRecoverySession(senderId, leaseId) {
-        return recoverySession && recoverySession.appConnectionId === senderId && recoverySession.id === leaseId;
+        return recoverySession?.appConnectionId === senderId && recoverySession.id === leaseId;
     }
 
-    function handleRecoveryRequest(event, data) {
-        if (data.action === 'reload-clean') {
-            const state = getEditorSnapshot();
-            const editorMessenger = window.officeEditorMessenger;
-            let isDocumentReloadAllowed = !recoverySession &&
-                !isStaleDocumentReloadRequested &&
-                matchesCurrentDocument(data, state) &&
-                state.loaded &&
-                !state.hostConnected &&
-                !state.dirty &&
-                editorMessenger &&
-                !editorMessenger._destroyed &&
-                data.reloadToSeq > state.baseSeq;
+    function requestCleanReload(data) {
+        const state = getEditorSnapshot();
+        const canReloadDocument = !recoverySession &&
+            matchesCurrentDocument(data, state) &&
+            state.loaded &&
+            !state.hostConnected &&
+            !state.dirty &&
+            data.reloadToSeq > state.baseSeq;
 
-            if (isDocumentReloadAllowed) {
-                try {
-                    storeEditorSessionForReload('view', null);
-                } catch (_) {
-                    isDocumentReloadAllowed = false;
-                }
-            }
-
-            sendBridgeReply(event.senderId, 'editor:recovery-lease-result', {
-                requestId: data.requestId,
-                leaseId: data.leaseId,
-                ok: !!isDocumentReloadAllowed
-            });
-
-            if (isDocumentReloadAllowed) {
-                isStaleDocumentReloadRequested = true;
-                window.location.reload();
-            }
-
-            return;
+        if (!canReloadDocument) {
+            return false;
         }
 
+        try {
+            storeEditorSessionForReload('view', null);
+
+            return true;
+        } catch (_) {
+            return false;
+        }
+    }
+
+    function handleRecoveryRequest({ senderId }, data) {
         if (isStaleDocumentReloadRequested) {
             return;
         }
 
-        const isCurrentRecoverySession = matchesRecoverySession(event.senderId, data.leaseId);
+        const isCurrentSession = matchesRecoverySession(senderId, data.leaseId);
 
         if (data.action === 'release') {
-            if (isCurrentRecoverySession) {
-                clearRecoverySession('released-by-app');
+            if (isCurrentSession) {
+                clearRecoverySession();
             }
 
             return;
         }
 
-        let rejectionReason = null;
+        const isReloadRequest = data.action === 'reload-clean';
+        const canClaimEditor = !isReloadRequest && !recoverySession && matchesCurrentDocument(data);
+        const isAccepted = isReloadRequest ? requestCleanReload(data) : isCurrentSession || canClaimEditor;
 
-        if (recoverySession && !isCurrentRecoverySession) {
-            rejectionReason = 'busy';
-        } else if (!recoverySession && !matchesCurrentDocument(data)) {
-            rejectionReason = 'editor-state-changed';
-        } else if (!recoverySession) {
+        if (canClaimEditor) {
             recoverySession = {
-                appConnectionId: event.senderId,
+                appConnectionId: senderId,
                 id: data.leaseId,
                 isHostAttached: false,
-                documentState: {
-                    editorId: launchParams.editorId,
-                    fileId: launchParams.fileId,
-                    ownerId: launchParams.ownerId,
-                    baseSeq: data.baseSeq,
-                    awaitingLoad: data.awaitingLoad
-                }
+                documentState: data
             };
         }
 
-        sendBridgeReply(event.senderId, 'editor:recovery-lease-result', {
+        sendBridgeReply(senderId, 'editor:recovery-lease-result', {
             requestId: data.requestId,
             leaseId: data.leaseId,
-            ok: rejectionReason === null,
-            reason: rejectionReason
+            ok: isAccepted
         });
+
+        if (isReloadRequest && isAccepted) {
+            isStaleDocumentReloadRequested = true;
+            window.location.reload();
+        }
     }
 
     function sendToRecoveredHost(message) {
@@ -297,7 +283,7 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
             payload: {
                 recipientId: recoverySession.appConnectionId,
                 leaseId: recoverySession.id,
-                data: JSON.parse(JSON.stringify(message))
+                data: message
             }
         });
 
@@ -359,37 +345,41 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
             if (!recoverySession.isAwaitingEditorMode) {
                 editorMessenger.hideHostCloseModal();
             }
-
-            console.log('[office-bridge] recovered session connected');
         } else if (event.name === 'editor:recovery-focus') {
             window.focus();
         } else if (event.name === 'editor:recovery-command') {
-            const message = data.data;
+            handleHostCommand(editorMessenger, data.data);
+        }
+    }
 
-            if (message.type === 'host-close') {
-                clearRecoverySession('host-closed');
+    function handleHostCommand(editorMessenger, message) {
+        if (message.type === 'host-close') {
+            clearRecoverySession();
 
-                return;
-            }
+            return;
+        }
 
-            if (message.type === 'set-mode') {
-                recoverySession.isReadyToSave = message.mode === 'edit';
-            }
+        const isModeChange = message.type === 'set-mode';
 
-            editorMessenger.handleInbound(message);
+        if (isModeChange) {
+            recoverySession.isReadyToSave = message.mode === 'edit';
+        }
 
-            if (message.type === 'set-mode' && recoverySession.isAwaitingEditorMode) {
-                recoverySession.isAwaitingEditorMode = false;
+        editorMessenger.handleInbound(message);
 
-                if (recoverySession.isTransportReady) {
-                    editorMessenger.hideHostCloseModal();
-                }
-            }
+        if (!isModeChange || !recoverySession?.isAwaitingEditorMode) {
+            return;
+        }
+
+        recoverySession.isAwaitingEditorMode = false;
+
+        if (recoverySession.isTransportReady) {
+            editorMessenger.hideHostCloseModal();
         }
     }
 
     function registerEditorSession() {
-        if (!hasLiveOpener() || launchParams.isExternal) {
+        if (!hasLiveOpener()) {
             return;
         }
 
@@ -427,17 +417,16 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
 
             // Only the exact opener can prove that its previous app instance was replaced
             // Another app tab discovering this editor must not end its recovery session
-            if (recoverySession && recoverySession.isHostAttached) {
+            if (recoverySession?.isHostAttached) {
                 if (recoverySession.appConnectionId === openerConnectionId) {
                     recoverySession.isOwnedByOpener = true;
                 } else if (recoverySession.isOwnedByOpener) {
-                    clearRecoverySession('opener-reloaded');
+                    clearRecoverySession();
                 }
             }
 
             if (!window.isOfficeHostManagedByBridge && editorMessenger && !editorMessenger._destroyed) {
                 editorMessenger.markInitialHostSessionClosed();
-                console.log('[office-bridge] opener confirmed editor session missing');
             }
 
             return;
@@ -451,16 +440,8 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
     // Do not start a save while no host can accept it
     // Keep the known baseline and local edits
     window.canSaveOfficeDocument = function () {
-        if (launchParams.isExternal) {
-            return true;
-        }
-
         if (window.isOfficeHostManagedByBridge) {
-            const isRecoveredHostReady = !!recoverySession?.isHostAttached &&
-                !!recoverySession.isReadyToSave &&
-                bridgeClient.state === 'connected';
-
-            return isRecoveredHostReady;
+            return !!recoverySession?.isReadyToSave && bridgeClient.state === 'connected';
         }
 
         return getEditorSnapshot().hostConnected;
@@ -480,21 +461,20 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
             !state.dirty &&
             !editorMessenger._destroyed;
 
-        if (!isExpectedDocument || !isWaitingForDocument || !matchesRecoverySession(senderId, payload.leaseId)) {
+        const isCurrentSession = matchesRecoverySession(senderId, payload.leaseId);
+
+        if (!isExpectedDocument || !isWaitingForDocument || !isCurrentSession) {
             throw new Error('Recovery document does not match the waiting editor');
         }
 
         hasDocumentReloadStarted = true;
         editorMessenger.handleInbound({ ...message, bytes: new Uint8Array(buffer) });
-        console.log('[office-bridge] reloaded editor document received', { currentSeq: message.currentSeq });
     });
 
     bridgeClient.onStateChange(function (state) {
-        console.log('[office-bridge] state', state);
-
         if (state.state !== 'connected') {
             registrationId = '';
-            clearRecoverySession('disconnected');
+            clearRecoverySession();
         } else {
             registerEditorSession();
         }
@@ -508,8 +488,8 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
         }
 
         if (event.name === 'bridge:peer-disconnected') {
-            if (recoverySession && recoverySession.appConnectionId === event.senderId) {
-                clearRecoverySession('host-disconnected');
+            if (recoverySession?.appConnectionId === event.senderId) {
+                clearRecoverySession();
             } else if (!window.isOfficeHostManagedByBridge && openerConnectionId === event.senderId) {
                 openerConnectionId = null;
                 registrationId = '';
@@ -555,7 +535,7 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
             !matchesCurrentDocument(recoverySession.documentState);
 
         if (hasPendingDocumentChanged) {
-            clearRecoverySession('editor-state-changed');
+            clearRecoverySession();
 
             return;
         }
@@ -563,9 +543,7 @@ export async function initializeEditorRecovery(officeEditorContext, getEditorMod
         discovery.discover();
     });
 
-    window.addEventListener('pagehide', function () {
-        clearRecoverySession('page-hidden');
-    });
+    window.addEventListener('pagehide', clearRecoverySession);
 
     return bridgeClient.connect();
 }

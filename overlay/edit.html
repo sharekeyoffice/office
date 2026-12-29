@@ -147,20 +147,12 @@
                     return;
                 }
 
-                var queryParams = new URLSearchParams(window.location.search);
-                var isDesktopTransport = queryParams.get("transport") === "desktop";
+                const queryParams = new URLSearchParams(window.location.search);
+                const isDesktopTransport = queryParams.get("transport") === "desktop";
                 var hasOpener = !!(window.opener && window.opener !== window);
 
                 function getOfficeEditorContext() {
-                    const LOCAL_EDITOR_ORIGIN = "http://localhost:8080";
-                    const BRIDGE_URLS = {
-                        [LOCAL_EDITOR_ORIGIN]: "http://localhost:8081",
-                        "https://office-test.dev.app.sharekey.com": "",
-                        "https://office.dev.app.sharekey.com": ""
-                    };
-                    const bridgeUrl = BRIDGE_URLS[window.location.origin];
-
-                    if (isDesktopTransport || !bridgeUrl) {
+                    if (isDesktopTransport) {
                         return null;
                     }
 
@@ -175,8 +167,7 @@
 
                     const editorType = queryParams.get("type") || "word";
 
-                    const hasInvalidLaunchParams = !launchParams
-                        || typeof launchParams.isExternal !== "boolean"
+                    const hasInvalidLaunchParams = launchParams?.isExternal !== false
                         || launchParams.editorType !== editorType;
 
                     if (hasInvalidLaunchParams) {
@@ -189,22 +180,22 @@
                         return null;
                     }
 
-                    const bridgeClientPath = window.location.origin === LOCAL_EDITOR_ORIGIN ? "src/client.ts" : "client/index.js";
+                    const bridgeUrl = new URL("/worker/", window.location.origin).href;
                     const officeEditorContext = {
                         appOrigin,
                         bridgeUrl,
-                        bridgeClientUrl: new URL(bridgeClientPath, bridgeUrl).href,
+                        bridgeClientUrl: new URL("client/index.js", bridgeUrl).href,
                         launchParams,
                         sessionStorageKey: "office-bridge:reload:" + launchParams.editorId,
                         savedSession: null
                     };
 
-                    if (!launchParams.isExternal) {
-                        try {
-                            officeEditorContext.savedSession = JSON.parse(sessionStorage.getItem(officeEditorContext.sessionStorageKey));
-                        } catch (error) {
-                            // The editor can still open from the main app without session storage
-                        }
+                    try {
+                        const savedSession = sessionStorage.getItem(officeEditorContext.sessionStorageKey);
+
+                        officeEditorContext.savedSession = JSON.parse(savedSession);
+                    } catch (error) {
+                        // The editor can still open from the main app without session storage
                     }
 
                     return officeEditorContext;
@@ -255,7 +246,7 @@
                 })(ALLOWED_HOST_ORIGIN);
 
                 window.officeEditorContext = getOfficeEditorContext();
-                const hasSavedEditorSession = !!(window.officeEditorContext && window.officeEditorContext.savedSession);
+                const hasSavedEditorSession = !!window.officeEditorContext?.savedSession;
 
                 if (!hasOpener && !isDesktopTransport && !hasSavedEditorSession) {
                     document.body.innerHTML =
@@ -320,9 +311,13 @@
             >
                 <div class="cm-title">Sharekey Main Tab Closed</div>
                 <div class="cm-description">The Main Tab you opened this document from needs to remain open while you work with Office Documents.</div>
-                <div class="cm-description"><strong>This document can no longer be used here.</strong> Please close this tab, then open the Main Tab and reopen the document from there.</div>
+                <div class="cm-description">Please reopen the Main Tab to reconnect and continue working in this document.</div>
                 <div class="cm-description cm-footnote">All changes were successfully saved before the Main Tab was closed.</div>
-                <button id="macm-close-btn" class="cm-button cm-button--auto-size" type="button">Close Tab</button>
+                <div class="cm-description">You can save them once the connection is restored.</div>
+                <div class="cm-footer">
+                    <button id="macm-close-btn" class="cm-button cm-button--auto-size" type="button">Close Tab</button>
+                    <button id="macm-open-btn" class="cm-button cm-button--auto-size cm-button--marine" type="button">Open Main Tab</button>
+                </div>
             </div>
         </div>
 
@@ -352,9 +347,13 @@
             >
                 <div class="cm-title">Could Not Reconnect to Sharekey Main Tab</div>
                 <div class="cm-description">The connection to the Main Tab you opened this document from could not be restored.</div>
-                <div class="cm-description"><strong>This document can no longer be used here.</strong> Please close this tab, then open the Main Tab and reopen the document from there. If you are offline, reconnect to the internet first.</div>
+                <div class="cm-description">Please reopen the Main Tab to continue working in this document. If you are offline, reconnect to the internet first.</div>
                 <div class="cm-description cm-footnote">All changes were successfully saved before the connection was interrupted.</div>
-                <button id="crm-close-btn" class="cm-button cm-button--auto-size" type="button">Close Tab</button>
+                <div class="cm-description">You can save them once the connection is restored.</div>
+                <div class="cm-footer">
+                    <button id="crm-close-btn" class="cm-button cm-button--auto-size" type="button">Close Tab</button>
+                    <button id="crm-open-btn" class="cm-button cm-button--auto-size cm-button--marine" type="button">Open Main Tab</button>
+                </div>
             </div>
         </div>
 
@@ -368,8 +367,9 @@
             >
                 <div class="cm-title">Connection to Sharekey Main Tab Interrupted</div>
                 <div class="cm-description">The connection to the Main Tab you opened this document from was interrupted.</div>
-                <div class="cm-description">All actions in this document are temporarily unavailable. Please keep this tab open while we try to reconnect.</div>
+                <div class="cm-description">All actions in this document are temporarily unavailable. Please keep this <span id="rm-keep-open-target">tab</span> open while we try to reconnect.</div>
                 <div id="rm-warning" class="cm-description cm-footnote">All changes were successfully saved before the connection was interrupted.</div>
+                <div id="rm-save-after-reconnect" class="cm-description" hidden>They will be saved if the connection is restored.</div>
                 <div class="cm-divider"></div>
                 <div class="cm-loader">
                     <svg
@@ -393,7 +393,7 @@
                         Reconnecting to Sharekey<span class="cm-dot-loader">.</span><span class="cm-dot-loader">.</span><span class="cm-dot-loader">.</span> This may take up to 2 minutes.
                     </div>
                 </div>
-                <button id="rm-close-btn" class="cm-button cm-button--auto-size cm-button--positive" type="button">Close Tab</button>
+                <button id="rm-close-btn" class="cm-button cm-button--auto-size" type="button">Close Tab</button>
             </div>
         </div>
 
